@@ -1,0 +1,27 @@
+# Dependencies and local tooling
+node_modules/
+.tools/
+.npm/
+.cache/
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Test output and logs
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# Editor and OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
