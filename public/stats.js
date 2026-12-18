@@ -1,4 +1,5 @@
 import { aggregate, chance, moveScore, weightsFor } from './accuracy.js'
+import { rootMate } from './engine.js'
 export const grades = {
   Brilliant: '!!',
   Great: '!',
@@ -13,31 +14,56 @@ export const grades = {
   Blunder: '??',
 }
 export const phases = ['Opening', 'Tactics', 'Strategy', 'Endgame']
+// Compare candidates at the same search depth whenever possible. A proven
+// result takes precedence over the initial estimate for the played move.
 export function evaluate(move, lines, after, features = {}) {
-  if (!move || !lines || !after) return
+  if (!move || !lines?.length || !after) return
   const best = lines[0],
     same = lines.find((line) => line.pv[0] === move.lan)
   const sign = move.color === 'w' ? 1 : -1
-  const optimal = best === same || move.san.endsWith('#')
-  const before = chance(sign * best.cp)
-  const played = chance(sign * (same || after).cp)
-  const mateAllowed = after.mate && Math.sign(after.cp) !== sign && best.mate == null
-  const loss = optimal ? 0 : Math.max(mateAllowed ? 0.2 : 0, before - played)
-  const second = lines[1] ? chance(sign * lines[1].cp) : null
-  const label = classify({ loss, optimal, before, played, second }, features)
-  return { label, accuracy: moveScore(loss) }
+  const expected = (line) => chance(sign * line.cp, features.rating)
+  const proven = after.terminal || after.mate != null
+  const before = expected(best)
+  const played = expected(proven ? after : same || after)
+  const second = lines[1] ? expected(lines[1]) : null
+  const mate = move.san.endsWith('#')
+  const tiedMate = best.mate != null && best.mate === rootMate(move, after)
+  const sameScore = same?.cp === best.cp && (!proven || played >= before)
+  const improved = !same && best.mate == null && sign * (after.cp - best.cp) >= 0
+  const optimal = sameScore || tiedMate || improved || mate || (lines.length === 1 && !!same)
+  const loss = optimal ? 0 : Math.max(0, before - played)
+  // Don't praise walking into a short mate, even when the position was
+  // already lost. Keep the actual expected loss for the accuracy calculation.
+  const allowsMate = best.mate == null && after.mate * sign < 0 && Math.abs(after.mate) <= 3
+  const label =
+    !optimal && allowsMate && loss < 0.1
+      ? 'Mistake'
+      : classify({ loss, optimal, before, played, second }, features)
+  const critical = !features.recapture && second != null && before - second >= 0.08
+  const key = mate || critical || (features.opportunity && before >= 0.7)
+  return { label, accuracy: moveScore(loss), key }
 }
 function classify({ loss, optimal, before, played, second }, f) {
   if (f.book && loss < 0.05) return 'Book'
-  if (loss < 0.02 && f.sacrifice && !f.recapture && played >= 0.45 && second != null && second < 0.8)
+  const novice = f.rating < 1000
+  const alternative = optimal ? second : before
+  if (
+    loss < 0.02 &&
+    f.sacrifice &&
+    !f.recapture &&
+    played >= 0.45 &&
+    second != null &&
+    alternative < 0.8
+  )
     return 'Brilliant'
+  const decisive = novice && f.opportunity ? 0.08 : novice ? 0.12 : 0.15
   if (
     optimal &&
     !f.recapture &&
     second != null &&
-    before - second >= 0.15 &&
+    before - second >= decisive &&
     before >= 0.4 &&
-    second < 0.65
+    second < (novice ? 0.75 : 0.65)
   )
     return 'Great'
   if (optimal) return 'Best'
@@ -55,10 +81,13 @@ export function assessment(positions, results, i) {
     best = results[i - 1]?.[0]
   if (!move || !best) return
   const sign = move.color === 'w' ? 1 : -1
-  const opportunity = previous && chance(sign * best.cp) - chance(sign * previous.cp) >= 0.1
+  const expected = (line) => chance(sign * line.cp, features?.rating)
+  const opportunity = previous && expected(best) - expected(previous) >= 0.1
   const [reply, alternative] = results[i] || []
-  const narrowReply = alternative && chance(sign * alternative.cp) - chance(sign * reply.cp) >= 0.1
-  return evaluate(move, results[i - 1], reply, { ...features, opportunity, narrowReply })
+  const narrowReply = alternative && expected(alternative) - expected(reply) >= 0.1
+  const grade = evaluate(move, results[i - 1], reply, { ...features, opportunity, narrowReply })
+  if (grade?.label === 'Book') grade.key = !positions[i + 1]?.features?.book
+  return grade
 }
 function endgame(fen) {
   const weight = { q: 4, r: 2, b: 1, n: 1 }
@@ -67,7 +96,8 @@ function endgame(fen) {
 }
 function matches(move, lines) {
   const late = endgame(move.before)
-  const forcing = !!move.captured || !!move.promotion || /[+#]/.test(move.san) || lines[0].mate != null
+  const forcing =
+    !!move.captured || !!move.promotion || /[+#]/.test(move.san) || lines[0].mate != null
   const gap = lines[1] && Math.abs(lines[0].cp - lines[1].cp) >= 120
   const early = !late && Number(move.before.split(' ')[5]) <= 10
   const tactical = forcing || gap
@@ -76,8 +106,6 @@ function matches(move, lines) {
 function side() {
   return {
     weights: [],
-    choices: [],
-    choiceWeights: [],
     decisions: 0,
     counts: {},
     scores: { Accuracy: [], Opening: [], Tactics: [], Strategy: [], Endgame: [] },
@@ -96,19 +124,15 @@ export function summarize(positions, results) {
     const lines = results[i - 1]
     const locked =
       lines.every((line) => chance(line.cp) > 0.97) || lines.every((line) => chance(line.cp) < 0.03)
-    if (lines.length > 1 && (!locked || value.accuracy < 95)) {
-      player.choices.push(value.accuracy)
-      player.choiceWeights.push(weights[i])
-      if (value.label !== 'Book') player.decisions++
-    }
+    if (lines.length > 1 && value.label !== 'Book' && (!locked || value.accuracy < 95))
+      player.decisions++
     counts[value.label] = (counts[value.label] || 0) + 1
     scores.Accuracy.push(value.accuracy)
     matches(move, results[i - 1]).forEach((match, j) => {
       if (match) scores[phases[j]].push(value.accuracy)
     })
   }
-  for (const p of Object.values(players))
-    p.accuracy = aggregate(p.choices, p.choiceWeights) ?? aggregate(p.scores.Accuracy, p.weights)
+  for (const p of Object.values(players)) p.accuracy = aggregate(p.scores.Accuracy, p.weights)
   return [players.w, players.b]
 }
 export function average(values) {

@@ -34,30 +34,21 @@ test('review, mobile navigation and archive', async () => {
     const page = await browser.newPage()
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
+    await page.addInitScript(monitorPlayback)
     await page.goto('http://127.0.0.1:4321/')
     await page.waitForFunction(
       () => document.querySelector('#progress').textContent.includes('complete'),
       null,
       { timeout: 60000 },
     )
-    assert.equal(await page.isVisible('#summary'), true)
-    assert.equal(await page.isVisible('#moves'), false)
-    assert.equal(await page.locator('#counts .stat').count(), 11)
-    assert.equal(await page.locator('#ply1').getAttribute('title'), 'Book')
-    const counts = await page.locator('#counts b').allTextContents()
-    assert.equal(
-      counts.reduce((sum, n) => sum + Number(n), 0),
-      33,
-    )
-    assert.equal(await page.locator('#advanced b').count(), 8)
-    assert.match(await page.innerText('#accuracy'), /\d+\.\d%/)
-    await page.click('#start')
-    assert.equal(await page.locator('#moves .symbol:not(:empty)').count(), 33)
-    assert.equal(await page.locator('#moves [title]').count(), 33)
+    assert.match(await page.evaluate(() => window.engineName), /^id name Stockfish 19\b/)
+    await checkSummary(page)
+    await checkPlayback(page)
     assert.equal(await page.locator('#lines button').count(), 3)
     await page.click('#ply30')
     assert.match(await page.innerText('#tip'), /mate in 2/)
-    assert.doesNotMatch(await page.innerText('#grade'), /Best/)
+    assert.match(await page.innerText('#grade'), /Mistake|Blunder/)
+    assert.match(await page.innerText('#tip'), /Qxd7/)
     await page.click('#ply29')
     assert.doesNotMatch(await page.innerText('#grade'), /Blunder/)
     await page.locator('#lines button').nth(1).click()
@@ -74,6 +65,70 @@ test('review, mobile navigation and archive', async () => {
     await browser.close()
   }
 })
+function monitorPlayback() {
+  window.Worker = class extends Worker {
+    constructor(...args) {
+      super(...args)
+      this.addEventListener('message', ({ data }) => {
+        if (data.startsWith('id name ')) window.engineName = data
+      })
+    }
+  }
+  window.strikes = 0
+  const start = AudioBufferSourceNode.prototype.start
+  AudioBufferSourceNode.prototype.start = function (...args) {
+    window.strikes++
+    return start.apply(this, args)
+  }
+}
+async function checkSummary(page) {
+  assert.equal(await page.isVisible('#summary'), true)
+  assert.equal(await page.isVisible('#moves'), false)
+  assert.equal(await page.locator('#counts .stat').count(), 11)
+  assert.equal(await page.locator('#ply1').getAttribute('title'), 'Book')
+  const counts = await page.locator('#counts b').allTextContents()
+  assert.equal(
+    counts.reduce((sum, n) => sum + Number(n), 0),
+    33,
+  )
+  assert.equal(await page.locator('#advanced b').count(), 8)
+  assert.match(await page.innerText('#accuracy'), /Est\. accuracy\s+\d+\.\d%/)
+  await page.click('#start')
+  const badges = await page.locator('#moves .symbol:not(:empty)').count()
+  assert.ok(badges > 0 && badges < 17)
+  assert.equal(await page.locator('#moves button[title]').count(), 33)
+  assert.equal(await page.locator('#moves [title="Book"] .symbol:not(:empty)').count(), 1)
+  assert.equal(
+    await page
+      .locator(
+        '#moves :is([title="Excellent"],[title="Good"],[title="Inaccuracy"]) .symbol:not(:empty)',
+      )
+      .count(),
+    0,
+  )
+  assert.match(await page.innerText('#tip'), /center/)
+}
+async function checkPlayback(page) {
+  const strikes = () => page.evaluate(() => window.strikes)
+  assert.equal(await strikes(), 0)
+  await page.click('#next')
+  const first = await strikes()
+  assert.ok(first > 0)
+  await page.click('#sound')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await strikes(), first)
+  assert.equal(await page.evaluate(() => localStorage.getItem('tempo.sound')), 'off')
+  await page.click('#sound')
+  const unmuted = await strikes()
+  await page.locator('#lines button').first().click()
+  assert.ok((await strikes()) > unmuted)
+  await page.click('#back')
+  const before = await strikes()
+  await page.click('#play')
+  await page.waitForSelector('#ply4.current')
+  await page.click('#play')
+  assert.ok((await strikes()) > before)
+}
 async function checkArchive(page) {
   const game = {
     rules: 'chess',
@@ -107,6 +162,8 @@ async function checkArchive(page) {
   await page.locator('.record').first().click()
   assert.equal(await page.locator('#accuracy .stat').count(), 1)
   assert.equal(await page.innerText('#accuracy span'), 'Accuracy')
+  assert.deepEqual(await page.locator('#accuracy b').allTextContents(), ['77.1%', '82.9%'])
+  assert.equal(await page.locator('#accuracy [title="Chess.com Game Review"]').count(), 2)
   assert.doesNotMatch(
     await page.innerText('#summary'),
     /Account rating|Chess.com accuracy|77.18%|82.95%/,
@@ -114,7 +171,9 @@ async function checkArchive(page) {
   await page.click('#start')
   await page.waitForSelector('#lines button')
   assert.equal(
-    await page.locator('#title').evaluate((n) => n.scrollWidth === n.clientWidth && n.clientHeight > 30),
+    await page
+      .locator('#title')
+      .evaluate((n) => n.scrollWidth === n.clientWidth && n.clientHeight > 30),
     true,
   )
   await page.click('#overview')
@@ -132,7 +191,8 @@ async function checkArchive(page) {
 
 import { evaluate, average, summarize } from './public/stats.js'
 test('accuracy is symmetric for equivalent losses and excludes unscored moves', () => {
-  const value = (color, cp) => evaluate({ color, lan: 'a', san: 'a' }, [{ pv: ['b'], cp: 0 }], { cp })
+  const value = (color, cp) =>
+    evaluate({ color, lan: 'a', san: 'a' }, [{ pv: ['b'], cp: 0 }], { cp })
   assert.equal(value('w', -100).accuracy, value('b', 100).accuracy)
   assert.ok(value('w', -200).accuracy < value('w', -50).accuracy)
   assert.equal(average([]), '—')

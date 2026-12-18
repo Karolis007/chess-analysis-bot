@@ -1,0 +1,107 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Chess } from 'chess.js'
+import { coach, parse } from './public/chesslogic.js'
+import { sample } from './public/archive.js'
+import { targets } from './public/tactics.js'
+
+function moves(pgn) {
+  return parse(pgn)
+    .slice(1)
+    .map((pos) => pos.move)
+}
+
+test('opening tips explain the plan without pretending the engine reply was played', () => {
+  const [move, c6, push, d5, capture, reply] = moves('1. e4 c6 2. e5 d5 3. exd6 exd6')
+  const [, c5, nf3] = moves('1. e4 c5 2. Nf3')
+  const tip = coach({ move, label: 'Book', top: [move], after: [c5, nf3] })
+  assert.match(tip, /center.*bishop on f1/)
+  assert.doesNotMatch(tip, /helps control|c5|Nf3/)
+  assert.match(coach({ move: c6, after: [push] }), /prepares d5/)
+  assert.match(coach({ move: push, after: [d5] }), /f6.*knight/)
+  assert.match(coach({ move: capture, after: [reply] }), /d5 en passant/)
+  assert.match(coach({ move: reply, previous: capture }), /recaptures.*d6/)
+})
+
+test('forks require real capture threats and pins identify the king', () => {
+  const fork = new Chess('r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1').move('Nc7+')
+  const pinned = new Chess('4r2k/8/8/8/2q3r1/8/8/3NK3 w - - 0 1').move('Ne3')
+  assert.match(coach({ move: fork }), /forks/)
+  assert.deepEqual(targets(pinned, new Chess(pinned.after)), [])
+  const blocked = moves('1. e4 e5 2. Nf3 Nc6 3. Nc3 Bb4').at(-1)
+  assert.doesNotMatch(coach({ move: blocked }), /pins/)
+  const pin = moves('1. e4 e5 2. d4 Nc6 3. Nc3 Bb4').at(-1)
+  assert.match(coach({ move: pin }), /pins the knight on c3 to the king/)
+})
+
+test('errors mention the engine refutation and a better move, with no criticism for a good move', () => {
+  const [, , move, reply] = moves('1. e4 e5 2. Qg4 Nf6')
+  const best = new Chess(move.before).move('Nf3')
+  const options = { move, top: [best], after: [reply] }
+  const tip = coach({ ...options, label: 'Mistake' })
+  assert.match(tip, /Nf6.*queen on g4/)
+  assert.match(tip, /Nf3.*attacks the pawn on e5/)
+  assert.doesNotMatch(coach({ ...options, label: 'Excellent' }), /Instead|better move/)
+})
+
+test('a missed immediate mate names the correct side and winning move', () => {
+  const [, , , move] = moves('1. f3 e5 2. g4 Nc6')
+  const mate = new Chess(move.before).move('Qh4#')
+  assert.match(coach({ move, top: [mate] }), /Black.*checkmate.*Qh4#/)
+})
+
+test('the Opera Game finish explains a forced queen sacrifice and the mating rook’s protection', () => {
+  const [offer, take, mate] = moves(sample.pgn).slice(-3)
+  const evaluation = { cp: 99999, mate: 1 }
+  const tip = coach({ move: offer, after: [take, mate], evaluation })
+  assert.match(tip, /queen sacrifice.*Nxb8.*Rd8#/)
+  assert.match(coach({ move: take, after: [mate], evaluation }), /only legal move/)
+  assert.match(coach({ move: mate }), /bishop on g5.*rook on d8.*checkmate/)
+})
+
+test('a missing line is not evidence of stalemate or a forced reply', () => {
+  const [move] = moves('1. e4')
+  assert.doesNotMatch(coach({ move, after: [] }), /stalemate|forced/i)
+  const stalemate = new Chess('k7/8/2K5/1Q6/8/8/8/8 w - - 0 1').move('Qb6')
+  assert.match(coach({ move: stalemate }), /Stalemate.*Black/)
+  assert.match(coach({ start: stalemate.after }), /Black to move/)
+})
+
+test('a knight fork matters more than the pawn taken along the way', () => {
+  const board = new Chess('r3k2r/pp2qppp/8/2ppP3/4nB2/2P5/P1P1QPPP/R4RK1 w kq - 1 15')
+  const move = board.move('Rab1')
+  const top = [new Chess(move.before).move('Qd3')]
+  const after = [board.move('Nxc3')]
+  const tip = coach({ move, top, after, label: 'Blunder' })
+  assert.match(tip, /Nxc3.*forks the queen on e2 and the rook on b1.*Qd3/)
+  const miss = new Chess(move.after).move('c4')
+  const winning = [...after, board.move('Qg4'), board.move('Nxb1')]
+  const opportunity = coach({ move: miss, top: winning, label: 'Miss' })
+  assert.match(opportunity, /Black missed Nxc3.*forks.*Qg4.*Nxb1 takes the rook/)
+})
+
+test('a bishop with an equal exchange available is not trapped', () => {
+  const board = new Chess('r4rk1/p3qppp/1p6/3pP3/P1p1nB2/2P1Q3/2P2PPP/1R3RK1 w - - 0 18')
+  const move = board.move('g3')
+  const g5 = board.move('g5')
+  const top = [new Chess(move.before).move('f3')]
+  const tip = coach({ move, top, after: [g5], label: 'Blunder' })
+  assert.match(tip, /g5.*traps the bishop on f4/)
+  assert.match(coach({ move: g5 }), /traps the bishop on f4/)
+
+  const open = new Chess(move.before)
+  open.move('a5')
+  const push = open.move('g5')
+  assert.doesNotMatch(coach({ move: push }), /traps/)
+  const escape = open.move('Bg3')
+  assert.ok(escape)
+})
+
+test('a queen recapture can lead to a queen trade, not the loss of a queen for a bishop', () => {
+  const board = new Chess('3rr1k1/p3qp1p/1p6/PR1pP1B1/2p1n3/2P1Q1P1/2P2P1P/5RK1 b - - 0 21')
+  const move = board.move('Qxg5')
+  const after = [board.move('Qxg5+'), board.move('Nxg5')]
+  const tip = coach({ move, after, label: 'Best' })
+  assert.match(tip, /takes the bishop.*trades queens.*Qxg5\+.*Nxg5/)
+  assert.doesNotMatch(tip, /queen for a bishop/)
+})

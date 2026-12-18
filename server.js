@@ -9,7 +9,7 @@ const host = '127.0.0.1',
 const assets = new Map([
   ['/chess.js', 'chess.js/dist/esm/chess.js'],
   ['/icons.js', 'lucide/dist/umd/lucide.min.js'],
-  ...['js', 'wasm'].map((ext) => ['/fish.' + ext, 'stockfish/src/stockfish-18-lite-single.' + ext]),
+  ...['js', 'wasm'].map((ext) => ['/fish.' + ext, 'stockfish/bin/stockfish-19-single.' + ext]),
 ])
 const mime = {
   '.html': 'text/html',

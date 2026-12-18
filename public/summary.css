@@ -100,12 +100,27 @@
   border-radius: 50%;
   background: color-mix(in srgb, currentColor 16%, transparent);
 }
-.symbol:empty {
-  background: none;
+.symbol svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.25;
+  color: inherit;
 }
 #moves button {
   justify-content: flex-start;
   gap: 9px;
+  min-height: 35px;
+}
+#moves button:not(:has(.symbol))::before {
+  content: '';
+  width: 19px;
+}
+#moves .symbol {
+  background: currentColor;
+}
+#moves .symbol > * {
+  color: var(--bg);
+  font-weight: 800;
 }
 #moves button.current {
   box-shadow: inset 0 0 0 1px var(--mint);

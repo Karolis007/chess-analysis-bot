@@ -1,7 +1,8 @@
 import { loadCountries } from './archive.js'
-import { Chess } from './chess.js'
+import { Chess } from 'chess.js'
 import { parse, describeLine, coach, variation } from './chesslogic.js'
 import { run, score } from './engine.js'
+import { setupSound, playMove, unlockSound } from './sound.js'
 import { $, icons, draw, player, renderLines, moveList } from './ui.js'
 
 import { annotate, prepare } from './motifs.js'
@@ -15,11 +16,12 @@ function summary(active) {
     setup(game)
     refresh(positions, results, game)
     $('summaryProgress').textContent = $('progress').textContent
-  } else jump(ply)
+  } else jump(ply, { silent: true })
   if (window.matchMedia('(max-width:880px)').matches) window.scrollTo(0, 0)
 }
 $('start').onclick = () => summary(false)
 $('overview').onclick = () => summary(true)
+setupSound($('sound'))
 let game,
   positions,
   results,
@@ -33,7 +35,7 @@ let game,
 const end = () => positions.length - 1
 const base = () => Math.max(0, ply - 1)
 export function open(g) {
-  const parsed = annotate(parse(g.pgn))
+  const parsed = annotate(parse(g.pgn), g)
   job?.stop()
   game = g
   if (!g.demo)
@@ -49,7 +51,7 @@ export function open(g) {
     g.time_class + (g.demo ? '' : ' · ' + new Date(g.end_time * 1000).toLocaleDateString())
   $('progress').textContent = 'Starting engine…'
   moveList(positions, jump)
-  jump(1)
+  jump(1, { silent: true })
   summary(true)
   job = run(positions, {
     focus: ply,
@@ -60,9 +62,6 @@ export function open(g) {
     },
   })
 }
-function rating(i) {
-  return assessment(positions, results, i)?.label
-}
 function update(data, index, left, start) {
   results = data
   $('progress').textContent = left
@@ -71,9 +70,8 @@ function update(data, index, left, start) {
   for (let i = start; i <= index + 2; i++) {
     if (!i || i > end()) continue
     prepare(positions[i], results[i - 1])
-    const label = rating(i)
-    if (!label) continue
-    mark($('ply' + i), positions[i].move, label)
+    const grade = assessment(positions, results, i)
+    if (grade) mark($('ply' + i), positions[i].move, grade)
   }
   if ($('studio').classList.contains('overview')) {
     refresh(positions, results, game)
@@ -87,7 +85,7 @@ function show() {
   const current = lines?.[preview]?.san.join(' ')
   lines = (results[base()] || []).map((line) => describeLine(pos, line))
   if (preview >= 0 && current !== lines[preview]?.san.join(' ')) preview = -1
-  const label = rating(ply)
+  const label = assessment(positions, results, ply)?.label
   $('side').textContent =
     (pos.sign === 1 ? 'White' : 'Black') + ' · ' + (move ? 'before ' + move.san : 'start')
   $('grade').textContent = move ? move.san + ' · ' + (label || 'Analyzing…') : 'Start'
@@ -97,7 +95,11 @@ function show() {
       ? coach({
           move,
           label,
+          previous: positions[ply - 1]?.move,
+          start: positions[0].fen,
+          terminal: positions[ply].terminal,
           top: lines[0]?.moves,
+          best: results[base()]?.[0],
           evaluation: results[ply]?.[0],
           after: positions[ply].count && ply ? variation(positions[ply], results[ply][0]) : [],
         })
@@ -132,11 +134,14 @@ function choose(i) {
   preview = i === preview ? -1 : i
   step = 0
   show()
+  playMove(lines[preview]?.moves[step])
 }
-function jump(i, auto = false) {
+function jump(i, { auto = false, silent = false } = {}) {
   if (!auto) pause()
+  const next = Math.max(0, Math.min(i, end()))
+  if (!silent && (next !== ply || preview >= 0)) playMove(next > ply ? positions[next].move : null)
   preview = -1
-  ply = Math.max(0, Math.min(i, end()))
+  ply = next
   job?.prioritize(ply)
   document.querySelector('#moves .current')?.classList.remove('current')
   const target = $('ply' + ply)
@@ -147,8 +152,10 @@ function jump(i, auto = false) {
 function advance(delta) {
   if (preview < 0) return jump(ply + delta)
   if (step + delta < 0) return jump(ply)
-  step = Math.min(step + delta, lines[preview].moves.length - 1)
+  if (step + delta >= lines[preview].moves.length) return
+  step += delta
   renderBoard()
+  playMove(delta > 0 ? lines[preview].moves[step] : null)
 }
 export function pause() {
   if (!timer) return
@@ -163,10 +170,11 @@ function setPlay(icon) {
 }
 $('play').onclick = () => {
   if (timer) return pause()
-  if (ply === end()) jump(0)
+  unlockSound()
+  if (ply === end()) jump(0, { silent: true })
   setPlay('pause')
   timer = setInterval(() => {
-    jump(ply + 1, true)
+    jump(ply + 1, { auto: true })
     if (ply === end()) pause()
   }, 1350)
 }
@@ -180,7 +188,11 @@ $('flip').onclick = () => {
   renderBoard()
 }
 document.addEventListener('keydown', (e) => {
-  if ($('studio').hidden || $('studio').classList.contains('overview') || e.target.tagName === 'INPUT')
+  if (
+    $('studio').hidden ||
+    $('studio').classList.contains('overview') ||
+    e.target.tagName === 'INPUT'
+  )
     return
   if (e.key === 'ArrowRight') advance(1)
   if (e.key === 'ArrowLeft') advance(-1)

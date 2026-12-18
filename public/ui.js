@@ -83,9 +83,6 @@ export function moveList(positions, jump) {
     }
     const b = button(move.san, () => jump(i + 1))
     b.id = 'ply' + (i + 1)
-    const symbol = el('i', '', 'symbol')
-    symbol.setAttribute('aria-hidden', 'true')
-    b.prepend(symbol)
     $('moves').lastChild.append(b)
   })
 }

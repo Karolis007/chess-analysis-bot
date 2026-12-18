@@ -1,6 +1,6 @@
 # Tempo
 
-Review completed Chess.com games with Stockfish 18 running in your browser. Compare both players’ accuracy, find the moves that changed the evaluation, and play through alternative lines on the board.
+Review completed Chess.com games with Stockfish 19 running in your browser. Compare both players’ accuracy, find the moves that changed the evaluation, and play through alternative lines on the board.
 
 ![Tempo showing the Opera Game, a missed defense and three candidate moves](docs/tempo.png)
 
@@ -24,21 +24,24 @@ Open [Tempo](http://127.0.0.1:4321/) and leave the server running. On Windows, y
 3. Compare move counts, accuracy and the evaluation graph. Choose **Start review** to inspect individual moves while analysis continues.
 4. Select a move to see coaching notes and up to three alternatives from the position before it. Select a line to preview it, use the arrow keys to step through it, and press **Escape** to return to the game.
 
-Positive scores favor White. Negative scores favor Black. **M** indicates forced mate. Move symbols and colors match the summary, and hovering over a symbol reveals its grade.
+Positive scores favor White. Negative scores favor Black. **M** indicates forced mate. Select or hover over any move to see its grade. The move list marks the end of the opening book, key best moves, special grades and serious errors. Inaccuracies appear in amber. The summary counts every grade.
+
+The speaker button under the board toggles sound. Tempo synthesizes its own wooden taps, captures, castling and chimes for check, promotion and mate. Moving through variations and autoplay also use these sounds. Background analysis stays quiet.
 
 ## Understanding accuracy
 
-**Accuracy** is calculated locally from Stockfish analysis. The ratings beside the board come from the archived game. Flags reflect current public profile countries when available. The separate game rating is a performance estimate.
+**Accuracy** uses each player’s [Chess.com Game Review score](https://support.chess.com/en/articles/8708970-how-is-accuracy-in-analysis-determined) when the public game archive provides it. Tempo shows the first decimal digit and retains the full value for the game rating estimate. Hover over a score to see its source.
 
-Tempo adapts the [Lichess accuracy method](https://lichess.org/page/accuracy) with a steeper logistic win-chance curve (0.0043 per centipawn). The result can differ substantially from other services, especially in short games. Overall accuracy combines a volatility-weighted mean with a harmonic mean that floors individual scores at 5 for that calculation. It excludes forced moves and routine moves scoring at least 95 when all candidate lines favor one side by over 97%. If every move is excluded, it uses all scored moves. Phase percentages are simple averages over qualifying moves. A dash indicates no sample.
+**Est. accuracy** uses local analysis when the archive has no score. If only one score is missing, ≈ identifies the estimate. Tempo adapts the [Lichess accuracy method](https://lichess.org/page/accuracy). It combines a volatility-weighted mean across all scored moves with a harmonic mean that floors individual scores at 5. Phase percentages always use local averages. A dash indicates no sample.
 
-The six standard grades use [Chess.com’s published expected-point bands](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) with Tempo’s own probability estimates. The special grades use local rules.
+**Move grades** are calculated locally using [Chess.com’s published expected-point bands](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). Tempo adjusts the Lichess probability curve for the mover’s rating. The adjustment is strongest near equality and tapers off in decisive positions. Unknown ratings use the unadjusted curve. The local model and search depth can produce different grades from Chess.com, even for a game with imported accuracy.
 
 - **Book** matches the opening sequence against the [Lichess opening collection](https://github.com/lichess-org/chess-openings) (CC0). The bundled SAN lines in `public/openings.js` come from the five ECO tables.
 - **Brilliant** recognizes a sound piece offer in a competitive position. **Great** rewards a critical best move with a large gap to the next choice.
 - **Tricky** requires a distinct sacrifice or fork where the second-best reply loses at least ten percentage points of expected score. **Miss** flags a lost winning opportunity following an opponent’s error.
+- An avoidable mate in three or fewer moves gets at least a **Mistake** warning even in an already lost position. Local accuracy still reflects the actual change in expected points.
 
-**Estimated game rating** is a rough one-game comparison. It appears after both players have at least ten non-book decisions and known ratings. A result weight of 50%, relative Tempo accuracy weight of 35% and prior rating expectation weight of 15% produce a score that is converted to a rating relative to the opponent and rounded to 50 points. It has not been calibrated against a population. [Chess.com’s Game Rating](https://support.chess.com/en/articles/10773754-how-is-game-rating-calculated-in-game-review) uses a separate model.
+**Estimated game rating** compares a player’s accuracy with a rating-based baseline and the opponent’s accuracy, then factors in the result. The baseline draws on [GM Larry Kaufman’s blitz and rapid study](https://www.chess.com/blog/hissha/accuracy-and-ratings-on-chess-com), with a small adjustment for color. Formats outside blitz use the rapid baseline. Tempo rounds to 50 points and requires known ratings and ten non-book decisions per player, excluding forced moves and routine play in decided positions. This is a rough estimate. [Chess.com’s Game Rating](https://support.chess.com/en/articles/10773754-how-is-game-rating-calculated-in-game-review) uses a separate model.
 
 | Category | Moves included |
 | --- | --- |
@@ -51,9 +54,11 @@ Tactics can overlap other categories. See [the scoring implementation](public/st
 
 ## Analysis and privacy
 
-Stockfish 18 Lite runs in a browser worker with a limit of 125,000 nodes or depth 16 per position. Results can change as analysis progresses. Searches start from individual positions and do not account for earlier repetitions. Coaching uses chess rules and engine lines. Scores and explanations can miss ideas and may differ from Chess.com’s own analysis.
+Tempo loads the full single-threaded [Stockfish 19](https://stockfishchess.org/blog/2026/stockfish-19/) build from the local server (about 95 MiB). Each position gets up to 300,000 nodes or depth 15, whichever comes first, across three candidate lines. Searches replay the game history to account for repetition. Tempo resets the engine between positions to keep results consistent when you jump ahead.
 
-The Node server listens on the local loopback interface. It requests public archives by username and month and looks up public profile countries for both players. No account password or API key is required. The browser remembers the last username in local storage. Public archives may lag behind play. Use **Refresh** to retry an incomplete import.
+Coaching uses legal moves, board features and engine lines. For instance, it checks possible escapes and exchanges before calling a piece trapped. The exchange check looks ahead up to four captures on a square. Longer combinations and indirect defenses can still be missed.
+
+The Node server listens on the local loopback interface. It requests public archives by username and month and looks up public profile countries for both players. No account password or API key is required. The browser remembers the last username and sound preference in local storage. Public archives may lag behind play. Use **Refresh** to retry an incomplete import.
 
 ## Development
 
@@ -63,7 +68,7 @@ With the server running and Google Chrome installed, open a second terminal in t
 npm test
 ```
 
-The suite covers archive validation, evaluation signs, forced mates, accuracy estimates, review navigation, narrow screens and a simulated multi-month archive.
+The suite covers the engine version, scoring, forced mates and draws, tactical coaching, audio rendering, review navigation, narrow screens and a simulated multi-month archive.
 
 ## Credits
 

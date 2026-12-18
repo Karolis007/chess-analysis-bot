@@ -1,17 +1,31 @@
-import { performance } from './accuracy.js'
+import { accuracyFor, performance } from './accuracy.js'
 import { $, el } from './ui.js'
 import { grades, phases, summarize, average } from './stats.js'
 
-export function mark(button, move, label) {
-  button.className = button.classList.contains('current') ? 'current ' + label : label
+const badges = new Set(['Brilliant', 'Great', 'Tricky', 'Mistake', 'Miss', 'Blunder'])
+
+function symbol(label) {
+  const icon = el('i', '', 'symbol ' + label)
+  icon.ariaHidden = 'true'
+  icon.append(
+    label === 'Book' ? lucide.createElement(lucide.icons.BookOpen) : el('strong', grades[label]),
+  )
+  return icon
+}
+export function mark(button, move, { label, key }) {
+  const badge = badges.has(label) || (key && (label === 'Book' || label === 'Best'))
+  const selected = button.classList.contains('current')
+  button.className = badge || label === 'Inaccuracy' ? label : ''
+  if (selected) button.classList.add('current')
   button.title = label
   button.ariaLabel = move.san + ', ' + label
-  button.firstChild.textContent = grades[label]
+  button.textContent = move.san
+  if (badge) button.prepend(symbol(label))
 }
 function row(name, values, cls = '') {
   const line = el('div', '', 'stat ' + cls)
   const title = el('span', name)
-  if (grades[name]) title.prepend(el('i', grades[name], 'symbol ' + name))
+  if (grades[name]) title.prepend(symbol(name))
   line.append(title, ...values)
   return line
 }
@@ -31,7 +45,9 @@ function metric(name, players) {
     players.map(({ scores }) => {
       const values = scores[name]
       const cell = el('b', average(values))
-      cell.title = values.length ? values.length + ' moves analyzed' : 'No qualifying moves analyzed'
+      cell.title = values.length
+        ? values.length + ' moves analyzed'
+        : 'No qualifying moves analyzed'
       return cell
     }),
     name === 'Accuracy' ? 'accuracy' : '',
@@ -89,7 +105,15 @@ function plot(positions, results) {
 }
 function highlights(ctx, positions, results, dx) {
   const colors = new Map()
-  for (const label of ['Inaccuracy', 'Mistake', 'Miss', 'Blunder', 'Brilliant', 'Great', 'Tricky']) {
+  for (const label of [
+    'Inaccuracy',
+    'Mistake',
+    'Miss',
+    'Blunder',
+    'Brilliant',
+    'Great',
+    'Tricky',
+  ]) {
     const cell = document.querySelector('#counts b.' + label)
     colors.set(label, getComputedStyle(cell).color)
   }
@@ -104,8 +128,16 @@ function highlights(ctx, positions, results, dx) {
   })
 }
 function scores(game, players, complete) {
-  const local = players.map((p) => el('b', p.accuracy == null ? '—' : p.accuracy.toFixed(1) + '%'))
-  $('accuracy').replaceChildren(row('Accuracy', local, 'accuracy'))
+  const values = accuracyFor(game, players)
+  const imported = values.some((p) => p.archived)
+  const cells = values.map(({ archived, text }) => {
+    const cell = el('b', imported && !archived && text !== '—' ? '≈ ' + text : text)
+    cell.title = archived ? 'Chess.com Game Review' : 'Tempo estimate from Stockfish 19'
+    cell.ariaLabel = text + ', ' + cell.title
+    return cell
+  })
+  const name = imported ? 'Accuracy' : 'Est. accuracy'
+  $('accuracy').replaceChildren(row(name, cells, 'accuracy'))
   const estimate = complete && performance(game, players)
   $('performance').replaceChildren()
   if (estimate) {
@@ -113,7 +145,7 @@ function scores(game, players, complete) {
       'Est. game rating',
       estimate.map((n) => el('b', '≈ ' + n)),
     )
-    rating.title = 'Tempo estimate based on opponent rating, result and relative move quality'
+    rating.title = 'Tempo estimate based on ratings, result and move quality'
     $('performance').append(rating)
   }
 }

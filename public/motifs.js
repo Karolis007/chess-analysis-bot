@@ -1,5 +1,6 @@
-import { Chess, DEFAULT_POSITION } from './chess.js'
+import { Chess, DEFAULT_POSITION } from 'chess.js'
 import lines from './openings.js'
+import { offered, recaptures, targets, value } from './tactics.js'
 
 const book = new Set()
 for (const line of lines) {
@@ -9,35 +10,12 @@ for (const line of lines) {
     book.add(prefix)
   }
 }
-const values = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 99 }
-function offered(move, board) {
-  if (!'nbrq'.includes(move.piece) || move.san.endsWith('#')) return false
-  const cost = values[move.piece] - (values[move.captured] || 0)
-  if (cost < 2) return false
-  const defended = board.isAttacked(move.to, move.color)
-  return board
-    .moves({ verbose: true })
-    .some((reply) => reply.to === move.to && (!defended || cost - values[reply.piece] >= 2))
-}
-function fork(move, board) {
-  return (
-    board
-      .board()
-      .flat()
-      .filter(
-        (p) =>
-          p &&
-          p.color !== move.color &&
-          values[p.type] >= 3 &&
-          board.attackers(p.square, move.color).includes(move.to),
-      ).length >= 2
-  )
-}
 function threats(move) {
   const board = new Chess(move.after)
-  return { sacrifice: offered(move, board), fork: fork(move, board) }
+  const hits = targets(move, board)
+  return { sacrifice: offered(move, board), fork: value[hits[1]?.type] >= 3 }
 }
-export function annotate(positions) {
+export function annotate(positions, game = {}) {
   let prefix = positions[0].fen === DEFAULT_POSITION ? '' : null
   for (const [i, pos] of positions.entries()) {
     if (!i) continue
@@ -46,9 +24,10 @@ export function annotate(positions) {
       prefix = (prefix + ' ' + move.san).trim()
       if (!book.has(prefix)) prefix = null
     }
-    const recapture = move.captured && positions[i - 1].move?.to === move.to
+    const recapture = recaptures(positions[i - 1].move, move)
     const retreat = (Number(move.to[1]) - Number(move.from[1])) * (move.color === 'w' ? 1 : -1) < 0
-    pos.features = { ...threats(move), book: prefix !== null, recapture, retreat }
+    const rating = (move.color === 'w' ? game.white : game.black)?.rating
+    pos.features = { ...threats(move), book: prefix !== null, recapture, retreat, rating }
   }
   return positions
 }

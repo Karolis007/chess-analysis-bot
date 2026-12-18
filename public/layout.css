@@ -130,7 +130,7 @@
   color: var(--text);
   border: 1px solid #455155;
 }
-.transport {
+.stage .transport {
   background: var(--panel);
   padding: 8px;
   border-radius: 16px;
@@ -146,8 +146,15 @@
   height: 21px;
   color: var(--text);
 }
-.transport #flip {
+.transport #sound {
   margin-right: auto;
+}
+#sound[aria-pressed='true'] > :last-child,
+#sound[aria-pressed='false'] > :first-child {
+  display: none;
+}
+#sound[aria-pressed='false']:not(:hover, :focus-visible) svg {
+  color: var(--muted);
 }
 .transport #back {
   margin-left: auto;
@@ -296,14 +303,20 @@ aside > div {
     margin-top: 16px;
     border-radius: 17px;
   }
-  .transport {
+  .stage .transport {
     gap: 0;
     justify-content: space-between;
     margin-top: 0;
     padding: 5px;
   }
   .transport button {
-    padding: 9px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+  #play {
+    width: 54px;
+    padding-inline: 0;
   }
   .history {
     flex: none;
@@ -321,12 +334,6 @@ aside > div {
 @media (max-width: 390px) {
   #moves span {
     font-size: 10px;
-  }
-  .transport button {
-    padding: 7px;
-  }
-  #play {
-    padding-inline: 10px;
   }
 }
 
