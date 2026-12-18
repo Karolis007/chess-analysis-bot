@@ -1,4 +1,5 @@
 import { $, button, el } from './ui.js'
+import { pieceSrc } from './appearance.js'
 
 function promotion(moves, play) {
   const menu = $('promotions')
@@ -9,7 +10,7 @@ function promotion(moves, play) {
       play(move)
     })
     const img = el('img')
-    img.src = 'pieces/' + move.color + move.promotion.toUpperCase() + '.svg'
+    img.src = pieceSrc(move.color + move.promotion.toUpperCase())
     img.alt = names[move.promotion]
     choice.title = 'Promote to ' + img.alt
     choice.append(img)
@@ -63,10 +64,11 @@ class BoardInput {
       if (targets.has(tile.dataset.square)) tile.classList.add('target')
   }
   drop(tile) {
+    const dragged = !!this.drag?.ghost
     const options = this.selection.moves.filter((m) => m.to === tile?.dataset.square)
     this.clear()
-    if (options.length > 1) promotion(options, this.actions.play)
-    else if (options.length) this.actions.play(options[0])
+    if (options.length > 1) promotion(options, (move) => this.actions.play(move, dragged))
+    else if (options.length) this.actions.play(options[0], dragged)
   }
   start(e) {
     if (e.button !== 0 || this.drag || $('studio').classList.contains('overview')) return

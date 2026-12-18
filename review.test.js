@@ -38,20 +38,20 @@ test('review, mobile navigation and archive', async () => {
     await page.goto('http://127.0.0.1:4321/')
     assert.equal(await page.isVisible('#start'), false)
     await checkGraph(page)
-    await page.waitForFunction(() => document.querySelector('#progress').textContent.includes('Refining'))
+    await page.waitForFunction(() => document.querySelector('#summaryProgress').textContent.includes('Refining'))
     assert.equal(await page.isVisible('#start'), false)
-    await page.waitForFunction(
-      () => document.querySelector('#progress').textContent.includes('complete'),
-      null,
-      { timeout: 60000 },
-    )
+    await page.waitForSelector('#start', { timeout: 60000 })
     assert.match(await page.evaluate(() => window.engineName), /^id name Stockfish 19\b/)
     assert.equal(await page.locator('#board [data-square=e4] img').count(), 1)
     assert.equal(await page.isVisible('#start'), true)
+    await checkSavedReview(page)
     await checkSummary(page)
     await checkPractice(page)
     await checkPlayback(page)
-    assert.equal(await page.locator('#lines button').count(), 3)
+    // Number of Lines defaults to 3 in the analysis settings.
+    await page.waitForSelector('#lines button:nth-child(3)')
+    await page.click('#lines button:nth-child(3)')
+    await page.click('#moves .turn .current')
     await page.click('#ply30')
     assert.match(await page.innerText('#tip'), /mate in 2/)
     assert.match(await page.innerText('#grade'), /Mistake|Blunder/)
@@ -60,7 +60,7 @@ test('review, mobile navigation and archive', async () => {
     assert.doesNotMatch(await page.innerText('#grade'), /Blunder/)
     await page.locator('#lines button').nth(1).click()
     await page.click('#next')
-    await page.click('#back')
+    await page.click('#moves .turn .current')
     await page.click('#last')
     assert.match(await page.innerText('#tip'), /checkmate/)
     assert.equal(await page.innerText('#score'), '1-0')
@@ -74,10 +74,22 @@ test('review, mobile navigation and archive', async () => {
     await browser.close()
   }
 })
+async function checkSavedReview(page) {
+  const grades = () => page.locator('#moves button').evaluateAll((buttons) => buttons.map((b) => b.title))
+  const original = await grades()
+  await page.reload()
+  await page.waitForSelector('#start', { timeout: 5000 })
+  assert.equal(await page.isVisible('#summaryProgress'), false)
+  assert.equal(await page.isVisible('#openAnalysis'), true)
+  assert.equal(await page.evaluate(() => window.workerCount), 0)
+  assert.deepEqual(await grades(), original)
+}
 function monitorPlayback() {
+  window.workerCount = 0
   window.Worker = class extends Worker {
     constructor(...args) {
       super(...args)
+      window.workerCount++
       this.addEventListener('message', ({ data }) => {
         if (data.startsWith('id name ')) window.engineName = data
       })
@@ -101,8 +113,20 @@ async function checkSummary(page) {
     33,
   )
   assert.equal(await page.locator('#advanced b').count(), 8)
-  assert.match(await page.innerText('#accuracy'), /Est\. accuracy\s+\d+\.\d%/)
+  assert.match(await page.innerText('#accuracy'), /^Accuracy\s+\d+\.\d/)
+  const board = page.locator('#board')
+  const geometry = () => board.evaluate(async (el) => {
+    await Promise.all(el.closest('#studio').getAnimations().map((animation) => animation.finished))
+    const rect = el.getBoundingClientRect()
+    return [rect.width, rect.height, rect.x, rect.y + window.scrollY]
+  })
+  const size = await geometry()
   await page.click('#start')
+  assert.deepEqual(await geometry(), size)
+  assert.equal(await page.locator('.history .transport button').count(), 5)
+  assert.equal(await page.isVisible('header #gear'), true)
+  assert.equal(await page.isVisible('.reviewTools #flip'), true)
+  assert.equal(await page.isVisible('#analysis'), false)
   const badges = await page.locator('#moves .symbol:not(:empty)').count()
   assert.ok(badges > 0 && badges < 17)
   assert.equal(await page.locator('#moves button[title]').count(), 33)
@@ -119,7 +143,7 @@ async function checkSummary(page) {
 }
 async function checkPlayback(page) {
   const strikes = () => page.evaluate(() => window.strikes)
-  assert.equal(await strikes(), 0)
+  assert.equal(await strikes(), 1)
   await page.click('#next')
   const forward = await strikes()
   await page.click('#prev')
@@ -127,15 +151,16 @@ async function checkPlayback(page) {
   await page.click('#next')
   const first = await strikes()
   assert.ok(first > 0)
-  await page.click('#sound')
+  await toggleSound(page)
   await page.keyboard.press('ArrowRight')
   assert.equal(await strikes(), first)
   assert.equal(await page.evaluate(() => localStorage.getItem('tempo.sound')), 'off')
-  await page.click('#sound')
+  await toggleSound(page)
   const unmuted = await strikes()
+  await page.click('#toggleAnalysis')
   await page.locator('#lines button').first().click()
   assert.ok((await strikes()) > unmuted)
-  await page.click('#back')
+  await page.click('#moves .turn .current')
   const before = await strikes()
   await page.click('#play')
   await page.waitForSelector('#ply4.current')
@@ -153,12 +178,18 @@ async function checkArchive(page) {
     end_time: 1700000000,
     time_class: 'rapid',
   }
+  await page.route('https://images.chesscomfiles.com/test-avatar.svg', (route) =>
+    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>' }),
+  )
   const seen = []
   await page.route('**/api/**', (route) => {
     const user = route.request().url().split('/').pop()
     if (['alice', 'bob'].includes(user))
       return route.fulfill({
-        json: { country: 'https://api.chess.com/pub/country/' + (user === 'alice' ? 'NO' : 'FR') },
+        json: {
+          country: 'https://api.chess.com/pub/country/' + (user === 'alice' ? 'NO' : 'FR'),
+          avatar: user === 'alice' ? 'https://images.chesscomfiles.com/test-avatar.svg' : null,
+        },
       })
     const path = route.request().url().slice(-7)
     seen.push(path)
@@ -173,22 +204,25 @@ async function checkArchive(page) {
   assert.equal(await page.locator('.record').count(), 0)
   await page.locator('#results button').last().click()
   await page.locator('.record').first().click()
+  await page.waitForSelector('#players .portrait')
+  assert.deepEqual(await page.locator('#players b').allTextContents(), ['alice', 'bob'])
+  assert.equal(await page.innerText('#players .avatar.dark'), 'B')
+  assert.equal(await page.innerText('#performance span'), 'Game Rating')
+  assert.equal(await page.locator('#performance b').count(), 2)
   assert.equal(await page.locator('#accuracy .stat').count(), 1)
   assert.equal(await page.innerText('#accuracy span'), 'Accuracy')
-  assert.deepEqual(await page.locator('#accuracy b').allTextContents(), ['77.1%', '82.9%'])
-  assert.equal(await page.locator('#accuracy [title="Chess.com Game Review"]').count(), 2)
+  // Chess.com's archived accuracy is ignored; Tempo shows its own.
+  assert.notDeepEqual(await page.locator('#accuracy b').allTextContents(), ['77.1', '82.9'])
+  assert.equal(await page.locator('#accuracy [title="Tempo estimate from Stockfish 19"]').count(), 2)
   assert.doesNotMatch(
     await page.innerText('#summary'),
     /Account rating|Chess.com accuracy|77.18%|82.95%/,
   )
-  await page.click('#start')
+  await page.click('#openAnalysis')
   await page.waitForSelector('#lines button')
-  assert.equal(
-    await page
-      .locator('#title')
-      .evaluate((n) => n.scrollWidth === n.clientWidth && n.clientHeight > 30),
-    true,
-  )
+  assert.match(await page.innerText('#played'), /e4/)
+  await page.click('#toggleAnalysis')
+  assert.equal(await page.isVisible('#analysis'), false)
   await page.click('#overview')
   assert.equal(await page.isVisible('#summary'), true)
   await page.click('#start')
@@ -272,19 +306,29 @@ async function checkPractice(page) {
   const tile = (s) => page.locator('[data-square="' + s + '"]')
   const board = page.locator('#board')
   const start = await board.getAttribute('aria-label')
-  await page.click('#sound')
+  await toggleSound(page)
   await tile('e7').dragTo(tile('e4'))
   assert.equal(await board.getAttribute('aria-label'), start)
   await tile('c7').dragTo(tile('c5'))
   await tile('g1').dragTo(tile('f3'))
   await page.waitForSelector('#board.trial')
-  await page.waitForSelector('#lines button')
+  await page.waitForSelector('#board [data-square=f3] .symbol')
+  assert.match(await page.innerText('#grade'), /^Nf3 · (?!Analyzing)/)
   assert.match(await page.innerText('#tip'), /c5\s+Nf3/)
-  assert.equal(await page.locator('#moves .current').getAttribute('id'), 'ply1')
-  await page.click('#next')
+  assert.equal(await page.innerText('.branch .current'), '2. Nf3')
+  await page.click('#prev')
+  assert.match(await page.innerText('.branch .current'), /c5/)
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.innerText('.branch .current'), '2. Nf3')
+  await page.click('#ply1')
   assert.equal(await board.getAttribute('aria-label'), start)
-  await tile('c7').click()
-  await tile('c5').click()
+  await page.locator('.branch button').first().click()
+  await tile('d2').click()
+  await tile('d4').click()
+  assert.equal(await page.locator('.branch button').count(), 3)
+  await page.getByText('2. Nf3', { exact: true }).click()
+  assert.equal(await tile('f3').locator('img').count(), 1)
+  await page.click('#prev')
   await page.click('#prev')
   assert.equal(await board.getAttribute('aria-label'), start)
   await page.click('#first')
@@ -292,15 +336,18 @@ async function checkPractice(page) {
     ['f2', 'f3'],
     ['e7', 'e5'],
     ['g2', 'g4'],
-    ['d8', 'h4'],
   ]) {
     await tile(a).dragTo(tile(b))
   }
+  await page.waitForSelector('#board [data-square=g4] .symbol')
+  assert.match(await page.innerText('#grade'), /g4 · Blunder/)
+  await tile('d8').dragTo(tile('h4'))
+  await page.waitForSelector('#board [data-square=h4] .symbol')
+  assert.match(await page.innerText('#grade'), /Qh4# · (Best|Great)/)
   assert.equal(await page.innerText('#score'), '0-1')
   assert.equal(await page.locator('#white').evaluate((n) => n.style.height), '0%')
-  await page.click('#back')
   await page.click('#ply1')
-  await page.click('#sound')
+  await toggleSound(page)
 }
 
 test('promotion options and board orientation on a touch screen', async () => {
@@ -340,4 +387,11 @@ async function checkGraph(page) {
     return canvas.getContext('2d').getImageData(898, canvas.height - 2, 1, 1).data[3] > 0
   })
   assert.equal(await page.locator('#board').getAttribute('aria-label'), initial)
+}
+
+// Sound lives in the header gear menu, so open it, flip the switch and close it again.
+async function toggleSound(page) {
+  await page.click('#gear')
+  await page.click('#sound')
+  await page.click('#gear')
 }

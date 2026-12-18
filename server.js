@@ -10,6 +10,7 @@ const assets = new Map([
   ['/chess.js', 'chess.js/dist/esm/chess.js'],
   ['/icons.js', 'lucide/dist/umd/lucide.min.js'],
   ...['js', 'wasm'].map((ext) => ['/fish.' + ext, 'stockfish/bin/stockfish-19-single.' + ext]),
+  ...['js', 'wasm'].map((ext) => ['/fish-lite.' + ext, 'stockfish/bin/stockfish-19-lite-single.' + ext]),
 ])
 const mime = {
   '.html': 'text/html',

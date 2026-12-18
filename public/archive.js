@@ -67,6 +67,15 @@ async function playerProfile(name) {
   profiles.set(key, details)
   return details
 }
+// Chess.com rate-limits parallel requests, so list rows fetch one profile at a time.
+let profileQueue = Promise.resolve()
+export function queuedProfile(name) {
+  const key = normalize(name)
+  if (profiles.has(key)) return Promise.resolve(profiles.get(key))
+  const next = profileQueue.then(() => playerProfile(key))
+  profileQueue = next.catch(() => {})
+  return next
+}
 export async function loadProfiles(game) {
   if (game.demo) return
   for (const player of [game.white, game.black]) {

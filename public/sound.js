@@ -1,9 +1,18 @@
 const preference = 'tempo.sound'
-const clips = ['move-self', 'move-opponent', 'capture', 'castle', 'promote', 'move-check']
+const clips = [
+  'move-self',
+  'move-opponent',
+  'capture',
+  'castle',
+  'promote',
+  'move-check',
+  'game-start',
+  'game-end',
+]
 const buffers = new Map()
 let enabled = true
 let context
-let current
+let current = []
 let sequence = 0
 
 // The archive player's side stays fixed even when the board is flipped.
@@ -45,24 +54,37 @@ export function unlockSound() {
 
 function stop() {
   sequence++
-  current?.stop()
-  current = null
+  for (const source of current) source.stop()
+  current = []
 }
 
-export async function playMove(move, self) {
-  stop()
+export function playStart() {
+  return playClips(['game-start'])
+}
+
+export function playMove(move, self, ended = move?.san.endsWith('#')) {
   const cue = cueFor(move, self)
-  if (!enabled || !cue) return
+  if (!cue) return stop()
+  return playClips(ended ? [cue, 'game-end'] : [cue])
+}
+
+async function playClips(names) {
+  stop()
+  if (!enabled) return
   unlockSound()
   if (!context) return
   const request = sequence
-  const buffer = await load(cue, context)
-  if (!buffer || request !== sequence || !enabled) return
-  const source = context.createBufferSource()
-  source.buffer = buffer
-  source.connect(context.destination)
-  source.start()
-  current = source
+  const decoded = await Promise.all(names.map((name) => load(name, context)))
+  if (request !== sequence || !enabled) return
+  let when = context.currentTime
+  for (const buffer of decoded.filter(Boolean)) {
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    source.connect(context.destination)
+    source.start(when)
+    current.push(source)
+    when += buffer.duration
+  }
 }
 
 export function setupSound(button) {

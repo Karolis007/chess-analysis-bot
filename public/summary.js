@@ -1,18 +1,10 @@
 import { resetTrend, drawTrend } from './trend.js'
 import { accuracyFor, performance } from './accuracy.js'
-import { $, el } from './ui.js'
+import { $, el, symbol, playerAvatar } from './ui.js'
 import { grades, phases, summarize, average } from './stats.js'
 
 const badges = new Set(['Brilliant', 'Great', 'Tricky', 'Mistake', 'Miss', 'Blunder'])
 
-function symbol(label) {
-  const icon = el('i', '', 'symbol ' + label)
-  icon.ariaHidden = 'true'
-  icon.append(
-    label === 'Book' ? lucide.createElement(lucide.icons.BookOpen) : el('strong', grades[label]),
-  )
-  return icon
-}
 export function mark(button, move, { label, key }) {
   const badge = badges.has(label) || (key && (label === 'Book' || label === 'Best'))
   const selected = button.classList.contains('current')
@@ -30,15 +22,21 @@ function row(name, values, cls = '') {
   line.append(title, ...values)
   return line
 }
-function identity(p, i) {
-  const name = el('b', p.username)
-  name.prepend(el('i', '', 'stone ' + (i ? 'black' : '')))
-  return name
+export function summaryPlayers(game) {
+  const people = [game.white, game.black]
+  const names = people.map((p, i) => {
+    const name = el('b', p.username)
+    name.title = p.username + (i ? ' (Black)' : ' (White)')
+    return name
+  })
+  $('players').replaceChildren(
+    row('', names, 'names'),
+    row('Players', people.map(playerAvatar), 'portraits'),
+  )
 }
 export function setup(game) {
   resetTrend()
-  const people = [game.white, game.black]
-  $('players').replaceChildren(row('Players', people.map(identity), 'names'))
+  summaryPlayers(game)
   $('summary').scrollTop = 0
 }
 function metric(name, players) {
@@ -55,7 +53,7 @@ function metric(name, players) {
     name === 'Accuracy' ? 'accuracy' : '',
   )
 }
-export function refresh(positions, results, game) {
+export function refresh(positions, results, game, pick) {
   const players = summarize(positions, results)
   scores(
     game,
@@ -66,7 +64,25 @@ export function refresh(positions, results, game) {
     ...Object.keys(grades).map((name) =>
       row(
         name,
-        players.map((p) => el('b', p.counts[name] || 0, name)),
+        players.map((p, side) => {
+          const cell = el('b', p.counts[name] || 0, name)
+          const first = p.plies[name]?.[0]
+          if (pick && first) {
+            // Like chess.com: a count opens that player's first move of this grade.
+            cell.classList.add('jump')
+            cell.tabIndex = 0
+            cell.role = 'button'
+            cell.title = 'Go to ' + (side ? 'Black' : 'White') + "'s first " + name
+            cell.onclick = () => pick(first)
+            cell.onkeydown = (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                pick(first)
+              }
+            }
+          }
+          return cell
+        }),
       ),
     ),
   )
@@ -75,23 +91,18 @@ export function refresh(positions, results, game) {
 }
 function scores(game, players, complete) {
   const values = accuracyFor(game, players)
-  const imported = values.some((p) => p.archived)
-  const cells = values.map(({ archived, text }) => {
-    const cell = el('b', imported && !archived && text !== '—' ? '≈ ' + text : text)
-    cell.title = archived ? 'Chess.com Game Review' : 'Tempo estimate from Stockfish 19'
+  const cells = values.map(({ text }) => {
+    const cell = el('b', text.replace('%', ''))
+    cell.title = 'Tempo estimate from Stockfish 19'
     cell.ariaLabel = text + ', ' + cell.title
     return cell
   })
-  const name = imported ? 'Accuracy' : 'Est. accuracy'
-  $('accuracy').replaceChildren(row(name, cells, 'accuracy'))
+  $('accuracy').replaceChildren(row('Accuracy', cells, 'accuracy'))
   const estimate = complete && performance(game, players)
-  $('performance').replaceChildren()
-  if (estimate) {
-    const rating = row(
-      'Est. game rating',
-      estimate.map((n) => el('b', '≈ ' + n)),
-    )
-    rating.title = 'Tempo estimate based on ratings, result and move quality'
-    $('performance').append(rating)
-  }
+  const ratings = (estimate || ['—', '—']).map((value) => el('b', value))
+  const rating = row('Game Rating', ratings, 'accuracy')
+  rating.title = estimate
+    ? 'Tempo estimate based on ratings, result and move quality'
+    : 'Requires both player ratings and ten qualifying decisions per player'
+  $('performance').replaceChildren(rating)
 }

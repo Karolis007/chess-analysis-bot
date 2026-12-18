@@ -1,6 +1,8 @@
 import { sample, saved, normalize, months, games } from './archive.js'
 import { open, pause } from './studio.js'
 import { $, el, button, icons } from './ui.js'
+import { gameRow, ratingChanges } from './gameRow.js'
+import { setupSidebar } from './sidebar.js'
 
 let all = [],
   controller,
@@ -49,30 +51,12 @@ function selectGame(g) {
     $('status').textContent = 'Could not read the moves in this game.'
   }
 }
-function row(g) {
-  const supported = g.rules === 'chess' && !!g.pgn
-  const b = button('', () => selectGame(g), 'record')
-  b.disabled = !supported
-  const date = new Date(g.end_time * 1000).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })
-  const opponent = el('b', g.other.username)
-  opponent.prepend(el('i', '', g.flip ? 'black' : ''))
-  b.append(
-    opponent,
-    el('span', g.title),
-    el('span', g.time_class),
-    el('small', date),
-    el('strong', g.outcome, g.outcome),
-    el('b', supported ? 'Analyze →' : g.rules),
-  )
-  return b
-}
 function render() {
   const filtered = all.filter(matches)
-  $('list').replaceChildren(...filtered.slice(0, limit).map(row))
+  const changes = ratingChanges(all)
+  $('list').replaceChildren(
+    ...filtered.slice(0, limit).map((g) => gameRow(g, changes.get(g), selectGame)),
+  )
   $('more').hidden = filtered.length <= limit
   if (!filtered.length && all.length) $('list').append(el('p', 'No games match these filters.'))
 }
@@ -110,7 +94,8 @@ async function load() {
     $('status').textContent = user + ' · ' + all.length + ' games'
     render()
   } catch (e) {
-    if (!signal.aborted) $('status').textContent = (all.length ? 'Partial archive. ' : '') + e.message
+    if (!signal.aborted)
+      $('status').textContent = (all.length ? 'Partial archive. ' : '') + e.message
   } finally {
     if (!signal.aborted) loading = false
   }
@@ -131,6 +116,7 @@ $('account').onsubmit = (e) => {
 }
 $('status').textContent = 'Enter your Chess.com username above to load your games.'
 icons()
+setupSidebar()
 open(sample)
 $('username').value = saved()
 if ($('username').value) load()

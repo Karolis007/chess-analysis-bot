@@ -9,15 +9,12 @@ export function chance(cp, rating) {
   const scale = 1 + adjustment / (1 + (cp / 500) ** 4)
   return 1 / (1 + Math.exp(-0.00368208 * scale * cp))
 }
+// Always Tempo's own accuracy, never chess.com's archived score, so the two can be compared.
 export function accuracyFor(game, players) {
-  return ['white', 'black'].map((color, i) => {
-    const score = game.accuracies?.[color]
-    const archived = Number.isFinite(score) && score >= 0 && score <= 100
-    const value = archived ? score : players[i].accuracy
-    // Game Review displays one decimal without rounding up the archive score.
-    const display = archived ? Math.trunc(value * 10) / 10 : value
-    return { archived, value, text: display == null ? '—' : display.toFixed(1) + '%' }
-  })
+  return players.map(({ accuracy: value }) => ({
+    value,
+    text: value == null ? '—' : value.toFixed(1) + '%',
+  }))
 }
 export function moveScore(loss) {
   if (loss <= 0) return 100
@@ -43,14 +40,13 @@ export function weightsFor(results) {
     volatility(values.slice(Math.max(0, i - width + 1), i + 1).filter(Number.isFinite)),
   )
 }
-// Approximate population trends from Larry Kaufman's blitz and rapid study.
-// One game is noisy, so temper the accuracy estimate with the opponent's
-// play in the same positions and a conventional +/-400 result performance.
-function baseline(game, rating) {
-  if (game.time_class !== 'blitz') return 64 + rating / 100
+// Approximate population trends from Larry Kaufman's blitz and rapid study:
+// expected accuracy rises by one point per `slope` rating points.
+function trend(game) {
+  if (game.time_class !== 'blitz') return { base: 64, slope: 100 }
   const [seconds, increment] = (game.time_control || '').split('+').map(Number)
   const clock = increment >= 2 ? 1 : seconds && seconds <= 180 ? -1 : 0
-  return 68 + clock + rating / 128
+  return { base: 68 + clock, slope: 128 }
 }
 export function performance(game, players) {
   const people = [game.white, game.black]
@@ -59,14 +55,14 @@ export function performance(game, players) {
     return null
   if (!quality.every(Number.isFinite)) return null
   return people.map((p, i) => {
-    const opponent = people[1 - i]
-    const result =
-      opponent.rating + (p.result === 'win' ? 400 : opponent.result === 'win' ? -400 : 0)
     // Allow half an accuracy point each way for White's first-move advantage.
-    const personal = quality[i] - baseline(game, p.rating) - (i === 0 ? 0.5 : -0.5)
-    const relative = quality[i] - quality[1 - i]
-    const change = Math.min(800, Math.max(-800, 30 * personal + 35 * relative))
-    const estimate = p.rating + change + 0.35 * (result - p.rating)
-    return Math.max(100, Math.round(estimate / 50) * 50)
+    const { base, slope } = trend(game)
+    const personal = quality[i] - (base + p.rating / slope) - (i === 0 ? 0.5 : -0.5)
+    // One game is noisy, so land halfway between the player's rating and the
+    // rating their accuracy implies. The result and the opponent's accuracy are
+    // left out: both already show in this accuracy, and counting them again
+    // sank the loser's estimate far below chess.com's.
+    const change = Math.min(800, Math.max(-800, 0.5 * slope * personal))
+    return Math.max(100, Math.round((p.rating + change) / 50) * 50)
   })
 }

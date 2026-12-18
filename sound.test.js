@@ -32,11 +32,17 @@ async function render([move, name]) {
     }
     async resume() {}
   }
-  const { playMove } = await import('./sound.js?test=' + name)
-  await playMove(move)
+  const { playMove, playStart } = await import('./sound.js?test=' + name)
+  if (move) await playMove(move)
+  else await playStart()
   const response = await fetch('/sounds/' + name + '.mp3')
   const expected = await context.decodeAudioData(await response.arrayBuffer())
-  const output = (await context.startRendering()).getChannelData(0)
+  let offset = 0
+  if (name === 'game-end') {
+    const check = await fetch('/sounds/move-check.mp3')
+    offset = (await context.decodeAudioData(await check.arrayBuffer())).length
+  }
+  const output = (await context.startRendering()).getChannelData(0).subarray(offset)
   const reference = expected.getChannelData(0)
   return {
     type: response.headers.get('Content-Type'),
@@ -45,7 +51,7 @@ async function render([move, name]) {
   }
 }
 
-test('all six MP3s decode and play at original speed and volume', async () => {
+test('all eight MP3s play at original speed and volume, with game-end after checkmate', async () => {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
     const page = await browser.newPage()
@@ -53,7 +59,7 @@ test('all six MP3s decode and play at original speed and volume', async () => {
       route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
     )
     await page.goto('http://127.0.0.1:4321/')
-    for (const example of examples) {
+    for (const example of [...examples, [null, 'game-start'], [{ san: 'Rd8#' }, 'game-end']]) {
       const result = await page.evaluate(render, example)
       assert.deepEqual(result, { type: 'audio/mpeg', audible: true, matches: true }, example[1])
     }

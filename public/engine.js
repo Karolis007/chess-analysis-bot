@@ -72,8 +72,9 @@ export function candidates(batch, count) {
 }
 // One UCI search at a time per worker. Each position gets a clean hash.
 export class Search {
-  worker = new Worker('/fish.js')
-  constructor(fail) {
+  constructor(fail, multiPV = 3, url = '/fish.js') {
+    this.worker = new Worker(url)
+    this.multiPV = multiPV
     this.fail = fail
     this.worker.onmessage = ({ data }) => this.receive(data)
     this.worker.onerror = fail
@@ -89,7 +90,7 @@ export class Search {
   search(request, done) {
     this.request = request
     this.done = done
-    this.timeout = setTimeout(this.fail, 30000)
+    this.timeout = setTimeout(this.fail, 120000)
     if (this.ready) this.start()
   }
   start() {
@@ -100,7 +101,7 @@ export class Search {
   }
   receive(data) {
     if (data === 'uciok') {
-      this.send('setoption name MultiPV value 3')
+      this.send('setoption name MultiPV value ' + this.multiPV)
       this.send('isready')
       return
     }

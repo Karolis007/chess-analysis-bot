@@ -1,0 +1,384 @@
+/* Header gear: sound switch and the theme picker. */
+header #account {
+  margin-left: auto;
+}
+.gear {
+  position: relative;
+  flex: none;
+}
+#gear svg {
+  transition: transform 0.35s;
+}
+#gear[aria-expanded='true'] {
+  background: var(--hover);
+}
+#gear[aria-expanded='true'] svg {
+  color: var(--mint);
+  transform: rotate(60deg);
+}
+#gearMenu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: 230px;
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px #0008;
+  animation: drop 0.16s ease-out;
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+#gearMenu button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 12px;
+  font-size: 14px;
+  text-align: left;
+}
+/* Menu rows stay put when clicked: the switch itself is the feedback. */
+#gearMenu button,
+#gearMenu button:active:enabled {
+  transform: none;
+  transition: background 0.18s;
+}
+#gearMenu button svg,
+#gearMenu button:hover:enabled svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  transform: none;
+  transition: color 0.18s;
+}
+#openTheme > svg:last-child,
+#gearMenu .switch {
+  margin-left: auto;
+}
+#sound[aria-pressed='true'] > svg:nth-of-type(2),
+#sound[aria-pressed='false'] > svg:nth-of-type(1) {
+  display: none;
+}
+#sound[aria-pressed='false'] svg {
+  color: var(--muted);
+}
+.switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--line);
+  transition: background 0.2s;
+}
+.switch:after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 0.2s;
+}
+#sound[aria-pressed='true'] .switch {
+  background: var(--mint);
+}
+#sound[aria-pressed='true'] .switch:after {
+  transform: translateX(16px);
+  background: var(--bg);
+}
+
+/* Theme modal: live preview on the left, choices on the right. */
+#theme {
+  width: min(860px, calc(100vw - 32px));
+  /* Pinned to the top so opening a list grows the modal downward instead of re-centering it. */
+  margin-top: 6vh;
+  max-height: calc(94vh - 20px);
+  padding: 18px 22px 22px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px #0009;
+  overflow: visible;
+}
+#theme[open] {
+  display: flex;
+  flex-direction: column;
+  animation: appear 0.18s ease-out;
+}
+#theme::backdrop {
+  background: #0009;
+}
+#theme > .row {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.themeBody {
+  display: grid;
+  grid-template-columns: minmax(260px, 400px) 1fr;
+  gap: 26px;
+  min-height: 0;
+}
+.themeStage {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+#resetTheme {
+  justify-self: start;
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#themePreview {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px #0006;
+}
+#themePreview > div {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+#themePreview img {
+  width: 88%;
+  height: 88%;
+  position: absolute;
+  filter: drop-shadow(0 2px 1px #131e2128);
+}
+#themePreview small {
+  position: absolute;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 1;
+}
+#themePreview .target:after {
+  content: '';
+  position: absolute;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #0000002e;
+}
+[data-legal='off'] #themePreview .target:after {
+  display: none;
+}
+.themeOptions {
+  min-width: 0;
+}
+/* The piece and board lists float over the modal instead of pushing content down. */
+.cardWrap {
+  position: relative;
+}
+.cardWrap .picks {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px #000a;
+}
+#theme h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.themeStage h3 {
+  margin-top: 8px;
+}
+#theme h3:not(:first-child) {
+  margin-top: 22px;
+}
+#theme h3 span {
+  color: var(--mint);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+}
+/* Cards show the current pick; selecting one opens its list below it. */
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 16px 10px 12px;
+  text-align: left;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.card:active:enabled {
+  transform: none;
+}
+.card[aria-expanded='true'] {
+  border-color: var(--mint);
+}
+.card > span:nth-child(2) {
+  display: grid;
+  gap: 2px;
+}
+.card small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.card b {
+  font-size: 16px;
+}
+.card > svg:last-child {
+  margin-left: auto;
+  transition: transform 0.2s;
+}
+.card[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+  color: var(--mint);
+}
+.card:hover:enabled > svg:last-child {
+  transform: none;
+}
+.card[aria-expanded='true']:hover:enabled > svg:last-child {
+  transform: rotate(180deg);
+}
+.card .art {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  min-width: 70px;
+}
+.card .art img {
+  width: 44px;
+  height: 44px;
+}
+.card .art img + img {
+  margin-left: -12px;
+}
+.card .swatch {
+  display: grid;
+  grid-template-columns: repeat(2, 24px);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.card .swatch i {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.picks {
+  animation: drop 0.16s ease-out;
+}
+.pick {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 8px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg);
+  border: 2px solid transparent;
+  border-radius: 12px;
+}
+.pick[aria-checked='true'] {
+  border-color: var(--mint);
+  color: var(--text);
+  background: var(--tint);
+}
+.pick .art {
+  display: flex;
+  height: 44px;
+  align-items: center;
+}
+.pick .art img {
+  width: 40px;
+  height: 40px;
+}
+.pick .art img + img {
+  margin-left: -10px;
+}
+.pick .swatch {
+  display: grid;
+  grid-template-columns: repeat(2, 22px);
+  grid-template-rows: repeat(2, 22px);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.pick .swatch {
+  height: 44px;
+  margin: 0;
+}
+.pick .swatch i {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 14px;
+}
+.segments {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.segments button {
+  padding: 6px 14px;
+  font-size: 13px;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.segments button[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+@media (max-width: 760px) {
+  .themeBody {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .themeStage {
+    width: min(320px, 100%);
+    justify-self: center;
+  }
+}

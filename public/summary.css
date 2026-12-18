@@ -1,6 +1,5 @@
 .overview aside > div,
-#studio:not(.overview) aside > section,
-.overview .transport {
+#studio:not(.overview) aside > section {
   display: none;
 }
 #summary {
@@ -38,38 +37,43 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
-.stat span,
-.names b {
+.stat > span:first-child {
   display: flex;
   align-items: center;
   gap: 9px;
 }
+.names {
+  align-items: end;
+  margin-bottom: 8px;
+}
 .names b {
-  display: block;
+  padding-inline: 4px;
   font-size: 13px;
+  text-wrap: balance;
 }
-.stone {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-  background: var(--text);
-  margin-right: 6px;
-  border: 1px solid var(--muted);
-}
-.stone.black {
-  background: var(--bg);
-}
-
-.accuracy {
-  margin: 6px 0 10px;
+#players, #accuracy, #performance {
+  --cell-size: clamp(56px, 16vw, 66px);
   font-weight: 600;
+}
+.portraits .avatar {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: var(--cell-size);
+  height: var(--cell-size);
+  font-size: 30px;
+  font-weight: 500;
+  border-radius: 10px;
+}
+.accuracy {
+  margin: 8px 0;
 }
 .accuracy b {
   justify-self: center;
   background: var(--text);
   color: var(--bg);
-  padding: 6px 10px;
+  width: var(--cell-size);
+  padding: 6px 0;
   border-radius: 9px;
   font-size: 17px;
 }
@@ -81,6 +85,18 @@
   padding: 9px 0;
   margin-bottom: 12px;
   border-block: 1px solid var(--line);
+}
+#counts b.jump {
+  justify-self: center;
+  min-width: 34px;
+  padding: 2px 8px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+#counts b.jump:hover,
+#counts b.jump:focus-visible {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  outline: none;
 }
 #advanced {
   margin-top: 6px;
@@ -108,10 +124,10 @@
 }
 #moves button {
   justify-content: flex-start;
-  gap: 9px;
-  min-height: 35px;
+  gap: 8px;
+  min-height: 27px;
 }
-#moves button:not(:has(.symbol))::before {
+#moves .turn button:not(:has(.symbol))::before {
   content: '';
   width: 19px;
 }
@@ -122,32 +138,86 @@
   color: var(--bg);
   font-weight: 800;
 }
+/* Grade badges are self-contained circles. */
+.symbol:has(> svg.grade),
+#moves .symbol:has(> svg.grade) {
+  background: none;
+}
+.symbol svg.grade,
+#moves .symbol svg.grade {
+  width: 100%;
+  height: 100%;
+  color: inherit;
+}
 #moves button.current {
   box-shadow: inset 0 0 0 1px var(--mint);
   background: var(--hover);
 }
-#overview {
-  font-size: 13px;
-  padding: 5px 8px;
-  gap: 6px;
-  margin-left: auto;
+aside > .reviewTools {
+  padding: 8px 14px;
+}
+/* Toolbar actions are bare icons: no box at rest, hover or when pressed. */
+.reviewTools .tool,
+.reviewTools .tool:hover:enabled,
+.reviewTools .tool[aria-pressed='true'] {
+  width: 36px;
+  height: 36px;
+  background: none;
+  border-radius: 8px;
+}
+.reviewTools .tool svg {
+  width: 22px;
+  height: 22px;
+}
+.tool {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--hover);
+  border-radius: 13px;
+}
+.tool[aria-pressed="true"] {
+  background: var(--tint);
+}
+.tool[aria-pressed="true"] svg {
   color: var(--mint);
 }
-#overview svg {
-  width: 16px;
-  height: 16px;
+#analysis {
+  animation: appear 0.2s ease-out;
 }
-.game .row {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  gap: 5px;
+#played {
+  display: grid;
+  gap: 8px;
+  padding: 10px 6px;
+  margin-top: 6px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+#played .verdict {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#played b {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: pre;
+}
+#played .symbol {
+  width: 20px;
+  height: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #analysis { animation: none; }
 }
 
 #studio:not(.overview) aside {
   overflow: auto;
 }
 .history {
-  min-height: 135px;
+  min-height: 188px;
 }
 @media (max-width: 880px) {
   .overview .stage {
@@ -168,13 +238,15 @@
   .stat {
     font-size: 13px;
     min-height: 30px;
+    grid-template-columns: 32% 34% 34%;
+  }
+  .names b {
+    font-size: 12px;
+    padding-inline: 2px;
   }
   .accuracy b {
     font-size: 15px;
     padding: 5px 7px;
-  }
-  .game h1 {
-    font-size: 16px;
   }
 }
 @media (max-width: 355px) {
@@ -184,36 +256,94 @@
   .stat {
     font-size: 12px;
   }
-  .names b {
-    font-size: 12px;
-  }
 }
 .Brilliant {
-  color: #4ce2d9;
+  color: #26c2a3;
 }
 .Great {
-  color: #76baff;
+  color: #749bbf;
 }
 .Tricky {
-  color: #bb9fff;
+  color: #7a66f4;
 }
 .Book {
-  color: #e4bc91;
+  color: #d5a47d;
 }
 .Miss {
-  color: #ff948c;
+  color: #ff7769;
 }
 
-#performance:not(:empty) {
-  margin: 4px 0 10px;
-  font-size: 13px;
-}
-#performance b {
-  color: var(--mint);
-}
-@media (max-width: 420px) {
-  .accuracy b {
-    font-size: 14px;
-    padding-inline: 4px;
+#performance { margin-bottom: 14px; }
+
+@media (min-width: 881px) and (max-height: 820px), (min-width: 881px) and (max-width: 1050px) {
+  #studio:not(.overview) aside > .coach,
+  #studio:not(.overview) aside > #analysis,
+  #studio:not(.overview) aside > .history {
+    padding-block: 10px;
+  }
+  #tip {
+    max-height: 70px;
+    overflow: auto;
+  }
+  #lines button {
+    min-height: 33px;
+    padding-block: 5px;
+  }
+  #lines {
+    margin-top: 4px;
   }
 }
+#moves .symbol {
+  min-width: 17px;
+  height: 17px;
+}
+#moves .turn button:not(:has(.symbol))::before {
+  width: 17px;
+}
+
+/* Re-analyze: before/after comparison card (public/reanalyze.js). */
+#reanalyze { margin-left: 8px; }
+#reanalyze + #openAnalysis { margin-left: 8px; }
+#compare {
+  margin: 0 0 14px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+}
+.compareHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.compareHead h3 { margin: 0; font-size: 15px; }
+.compareHead .tool { width: 28px; height: 28px; border-radius: 8px; font-size: 18px; background: none; color: var(--muted); }
+.compareHead .tool:hover { color: var(--text); background: var(--hover); }
+.compareMeta { display: grid; gap: 2px; margin: 4px 0 8px; font-size: 12px; color: var(--muted); }
+#compare .stat { grid-template-columns: 30% 35% 35%; }
+#compare .pair { display: inline-flex; justify-content: center; align-items: baseline; gap: 5px; }
+#compare .pair s { color: var(--muted); font-weight: 400; font-size: 12px; }
+#compare .delta { font-size: 11px; font-weight: 600; }
+#compare .delta.up { color: var(--mint); }
+#compare .delta.down { color: var(--red); }
+.compareMoves { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; max-height: 260px; overflow: auto; }
+.compareMoves h4 { margin: 2px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.compareMove {
+  display: grid;
+  grid-template-columns: 82px 1fr 14px 1fr;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 6px;
+  font-size: 13px;
+  text-align: left;
+  background: none;
+  border-radius: 6px;
+  color: var(--text);
+}
+.compareMove:hover, .compareMove:focus-visible { background: var(--hover); outline: none; }
+.compareMove > span { display: inline-flex; align-items: center; gap: 5px; }
+.compareMove .from { opacity: 0.7; }
+.compareMove .arrow { color: var(--muted); }
+.compareAgain { margin-top: 10px; width: 100%; height: 34px; font-size: 13px; background: var(--hover); border-radius: 8px; color: var(--text); }
+.compareAgain:hover { background: var(--line); }

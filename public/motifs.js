@@ -24,12 +24,16 @@ export function annotate(positions, game = {}) {
       prefix = (prefix + ' ' + move.san).trim()
       if (!book.has(prefix)) prefix = null
     }
-    const recapture = recaptures(positions[i - 1].move, move)
-    const retreat = (Number(move.to[1]) - Number(move.from[1])) * (move.color === 'w' ? 1 : -1) < 0
-    const rating = (move.color === 'w' ? game.white : game.black)?.rating
-    pos.features = { ...threats(move), book: prefix !== null, recapture, retreat, rating }
+    pos.features = moveFeatures(move, positions[i - 1].move, game)
+    pos.features.book = prefix !== null
   }
   return positions
+}
+export function moveFeatures(move, previous, game) {
+  const recapture = recaptures(previous, move)
+  const retreat = (Number(move.to[1]) - Number(move.from[1])) * (move.color === 'w' ? 1 : -1) < 0
+  const rating = (move.color === 'w' ? game.white : game.black)?.rating
+  return { ...threats(move), recapture, retreat, rating }
 }
 export function prepare(pos, lines) {
   const { move, features } = pos

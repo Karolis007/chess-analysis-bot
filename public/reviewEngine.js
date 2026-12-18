@@ -1,8 +1,10 @@
 import { Search, positionCommand, reconcile } from './engine.js'
 import { assessment } from './stats.js'
+import { reviewEngine, reviewLimit, reviewProfile } from './settings.js'
 
 const quick = 'go depth 9 nodes 12000'
-const full = 'go depth 15 nodes 300000'
+// Cache key for a finished review. The defaults keep the key earlier reviews were saved under.
+export const reviewSettings = () => reviewEngine().name + ' MultiPV 3 ' + reviewProfile()
 
 // Prioritize both sides of a swing so a move and its reply are checked together.
 export function criticalOrder(positions, results, indices) {
@@ -16,10 +18,13 @@ export function criticalOrder(positions, results, indices) {
   }
   return [...indices].sort((a, b) => weights[b] - weights[a])
 }
+// Each worker is a single-threaded engine, so spread the review across the spare cores.
+// Every copy loads its own network, so memory caps the count too.
 function workerCount() {
   const cores = navigator.hardwareConcurrency || 2
-  if ((navigator.deviceMemory || 4) < 4 || cores < 4) return 1
-  return cores >= 8 && navigator.deviceMemory >= 8 ? 3 : 2
+  const memory = navigator.deviceMemory || 4
+  if (memory < 4 || cores < 4) return 1
+  return Math.min(cores - 2, memory >= 8 ? 8 : 3)
 }
 export function terminalLine(pos) {
   return pos.terminal === 'checkmate'
@@ -38,11 +43,13 @@ class Review {
     this.events = events
     this.focus = events.focus
     this.indices = []
+    this.url = reviewEngine().url
     positions.forEach((pos, i) => {
       if (pos.count) this.indices.push(i)
       else this.raw[i] = [terminalLine(pos)]
     })
     this.limit = Math.min(workerCount(), this.indices.length)
+    this.full = reviewLimit()
     this.begin(this.indices)
   }
   prioritize(i) {
@@ -57,7 +64,7 @@ class Review {
     this.left = order.length
     const count = this.preview ? Math.min(2, this.limit) : this.limit
     while (this.workers.length < count) {
-      const worker = new Search(() => this.fail())
+      const worker = new Search(() => this.fail(), 3, this.url)
       this.workers.push(worker)
     }
     for (const worker of this.workers) this.next(worker)
@@ -77,7 +84,7 @@ class Review {
       count,
       sign,
       position: positionCommand(positions, i),
-      limit: this.preview ? quick : full,
+      limit: this.preview ? quick : this.full,
     }
     worker.search(request, (lines) => this.finish(worker, i, lines))
   }
