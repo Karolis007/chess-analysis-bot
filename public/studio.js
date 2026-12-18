@@ -1,9 +1,11 @@
+import { loadCountries } from './archive.js'
 import { Chess } from './chess.js'
 import { parse, describeLine, coach, variation } from './chesslogic.js'
 import { run, score } from './engine.js'
 import { $, icons, draw, player, renderLines, moveList } from './ui.js'
 
-import { evaluate } from './stats.js'
+import { annotate, prepare } from './motifs.js'
+import { assessment } from './stats.js'
 import { setup, refresh, mark } from './summary.js'
 
 function summary(active) {
@@ -11,7 +13,7 @@ function summary(active) {
   $('studio').classList.toggle('overview', active)
   if (active) {
     setup(game)
-    refresh(positions, results)
+    refresh(positions, results, game)
     $('summaryProgress').textContent = $('progress').textContent
   } else jump(ply)
   if (window.matchMedia('(max-width:880px)').matches) window.scrollTo(0, 0)
@@ -31,9 +33,13 @@ let game,
 const end = () => positions.length - 1
 const base = () => Math.max(0, ply - 1)
 export function open(g) {
-  const parsed = parse(g.pgn)
+  const parsed = annotate(parse(g.pgn))
   job?.stop()
   game = g
+  if (!g.demo)
+    loadCountries(g).then(() => {
+      if (game === g) renderPlayers()
+    })
   positions = parsed
   results = []
   flip = !!g.flip
@@ -55,24 +61,25 @@ export function open(g) {
   })
 }
 function rating(i) {
-  return evaluate(positions[i].move, results[i - 1], results[i]?.[0])?.label
+  return assessment(positions, results, i)?.label
 }
 function update(data, index, left, start) {
   results = data
   $('progress').textContent = left
     ? 'Analyzing ' + Math.round(100 - (left * 100) / positions.length) + '%'
     : 'Analysis complete'
-  for (let i = start; i <= index + 1; i++) {
+  for (let i = start; i <= index + 2; i++) {
     if (!i || i > end()) continue
+    prepare(positions[i], results[i - 1])
     const label = rating(i)
     if (!label) continue
     mark($('ply' + i), positions[i].move, label)
   }
   if ($('studio').classList.contains('overview')) {
-    refresh(positions, results)
+    refresh(positions, results, game)
     $('summaryProgress').textContent = $('progress').textContent
   }
-  if (start <= ply && index >= base()) show()
+  if (start <= ply && index >= ply - 2) show()
 }
 function show() {
   const pos = positions[base()],
@@ -98,12 +105,15 @@ function show() {
   renderLines(lines, choose, preview)
   renderBoard()
 }
+function renderPlayers() {
+  player('north', flip ? game.white : game.black, !flip, flip ? game.black : game.white)
+  player('south', flip ? game.black : game.white, flip, flip ? game.white : game.black)
+}
 function renderBoard() {
   const active = preview >= 0
   const m = active ? lines[preview].moves[step] : positions[ply].move
   draw(new Chess(m?.after || positions[0].fen), m, flip)
-  player('north', flip ? game.white : game.black, !flip, flip ? game.black : game.white)
-  player('south', flip ? game.black : game.white, flip, flip ? game.white : game.black)
+  renderPlayers()
   const line = active ? results[base()][preview] : results[ply]?.[0]
   $('score').textContent = score(line)
   $('white').style.height = 50 + 47 * Math.tanh((line?.cp || 0) / 450) + '%'

@@ -13,13 +13,23 @@ export function button(label, handler, cls) {
 export function icons() {
   lucide.createIcons({ attrs: { 'aria-hidden': 'true', 'stroke-width': 1.85 } })
 }
+function flag(code) {
+  const emoji = String.fromCodePoint(...[...code].map((c) => 127397 + c.charCodeAt(0)))
+  const img = el('img', '', 'flag')
+  img.alt = emoji
+  img.title = new Intl.DisplayNames(['en'], { type: 'region' }).of(code)
+  img.src = '/flags/' + code.toLowerCase() + '.svg'
+  img.onerror = () => img.replaceWith(el('span', emoji))
+  return img
+}
 export function player(id, data, black, other) {
   const result = data.result === 'win' ? '1' : other.result === 'win' ? '0' : '½'
   const avatar = el('span', data.username[0].toUpperCase(), 'avatar ' + (black ? 'dark' : ''))
   $(id).replaceChildren(
     avatar,
     el('b', data.username),
-    el('small', data.rating || ''),
+    ...(data.country ? [flag(data.country)] : []),
+    ...(data.rating ? [el('span', data.rating, 'elo')] : []),
     el('strong', result),
   )
 }

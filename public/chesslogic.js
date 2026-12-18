@@ -79,10 +79,11 @@ export function coach({ move, label, top, after, evaluation }) {
     const wins = Math.sign(evaluation.cp) === (move.color === 'w' ? 1 : -1)
     const path = after.map((m) => m.san).join(' ')
     const plan = wins ? 'The attack forces mate' : 'This allows mate'
-    const option = label === 'Best' ? '' : ' Try ' + top[0].san + ' instead. It ' + idea(top[0]) + '.'
+    const option =
+      top[0].lan === move.lan ? '' : ' Try ' + top[0].san + ' instead. It ' + idea(top[0]) + '.'
     return start + ' ' + plan + ' in ' + Math.abs(evaluation.mate) + ' (' + path + ').' + option
   }
-  if (label === 'Best')
+  if (top[0].lan === move.lan)
     return (
       start +
       ' Against ' +
@@ -101,7 +102,7 @@ export function coach({ move, label, top, after, evaluation }) {
     ' ' +
     comparisonReason(move, reply, top) +
     ' ' +
-    (label === 'Excellent' || label === 'Good'
+    (label === 'Excellent' || label === 'Good' || label === 'Book' || label === 'Tricky'
       ? 'Another option is ' + top[0].san + '. It ' + idea(top[0]) + '.'
       : 'Instead, ' + comparison)
   )

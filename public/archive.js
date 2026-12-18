@@ -53,3 +53,23 @@ function describe(g, user) {
     outcome: self.result === 'win' ? 'Win' : other.result === 'win' ? 'Loss' : 'Draw',
   }
 }
+
+const countries = new Map()
+async function playerCountry(name) {
+  const key = normalize(name)
+  if (countries.has(key)) return countries.get(key)
+  const profile = await request(key, AbortSignal.timeout(10000))
+  const code = profile.country?.match(/\/country\/([a-z]{2})$/i)?.[1].toUpperCase()
+  countries.set(key, code)
+  return code
+}
+export async function loadCountries(game) {
+  if (game.demo) return
+  for (const player of [game.white, game.black]) {
+    try {
+      player.country = await playerCountry(player.username)
+    } catch {
+      continue
+    }
+  }
+}

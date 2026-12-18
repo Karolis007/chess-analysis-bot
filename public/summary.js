@@ -1,3 +1,4 @@
+import { performance } from './accuracy.js'
 import { $, el } from './ui.js'
 import { grades, phases, summarize, average } from './stats.js'
 
@@ -22,13 +23,6 @@ function identity(p, i) {
 export function setup(game) {
   const people = [game.white, game.black]
   $('players').replaceChildren(row('Players', people.map(identity), 'names'))
-  if (people.some((p) => p.rating))
-    $('players').append(
-      row(
-        'Player rating',
-        people.map((p) => el('b', p.rating || '—')),
-      ),
-    )
   $('summary').scrollTop = 0
 }
 function metric(name, players) {
@@ -43,9 +37,13 @@ function metric(name, players) {
     name === 'Accuracy' ? 'accuracy' : '',
   )
 }
-export function refresh(positions, results) {
+export function refresh(positions, results, game) {
   const players = summarize(positions, results)
-  $('accuracy').replaceChildren(metric('Accuracy', players))
+  scores(
+    game,
+    players,
+    players.reduce((n, p) => n + p.scores.Accuracy.length, 0) === positions.length - 1,
+  )
   $('counts').replaceChildren(
     ...Object.keys(grades).map((name) =>
       row(
@@ -91,7 +89,7 @@ function plot(positions, results) {
 }
 function highlights(ctx, positions, results, dx) {
   const colors = new Map()
-  for (const label of ['Inaccuracy', 'Mistake', 'Blunder']) {
+  for (const label of ['Inaccuracy', 'Mistake', 'Miss', 'Blunder', 'Brilliant', 'Great', 'Tricky']) {
     const cell = document.querySelector('#counts b.' + label)
     colors.set(label, getComputedStyle(cell).color)
   }
@@ -104,4 +102,18 @@ function highlights(ctx, positions, results, dx) {
     ctx.fillStyle = color
     ctx.fill()
   })
+}
+function scores(game, players, complete) {
+  const local = players.map((p) => el('b', p.accuracy == null ? '—' : p.accuracy.toFixed(1) + '%'))
+  $('accuracy').replaceChildren(row('Accuracy', local, 'accuracy'))
+  const estimate = complete && performance(game, players)
+  $('performance').replaceChildren()
+  if (estimate) {
+    const rating = row(
+      'Est. game rating',
+      estimate.map((n) => el('b', '≈ ' + n)),
+    )
+    rating.title = 'Tempo estimate based on opponent rating, result and relative move quality'
+    $('performance').append(rating)
+  }
 }

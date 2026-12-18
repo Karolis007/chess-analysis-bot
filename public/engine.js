@@ -35,6 +35,13 @@ export function reconcile(positions, results, index) {
   results[index - 1] = [...others, corrected].sort((a, b) => mover * (b.cp - a.cp)).slice(0, 3)
   return true
 }
+// Stockfish can update one rank before the other ranks at a given depth.
+// Use the deepest full set without duplicate moves or missing ranks.
+export function candidates(batch, count) {
+  const sets = [...batch.values()].filter((lines) => Object.keys(lines).length === lines.length)
+  const unique = sets.filter((lines) => new Set(lines.map((line) => line.pv[0])).size === lines.length)
+  return (unique.findLast((lines) => lines.length === count) || unique.at(-1) || []).slice()
+}
 export function run(positions, events) {
   return new Analysis(positions, events)
 }
@@ -84,9 +91,7 @@ class Analysis {
   finish() {
     const { positions, index, batch, results } = this
     const pos = positions[index]
-    const lines = [...batch.values()].filter((a) => Object.keys(a).length === a.length)
-    const complete = lines.filter((a) => a.length === pos.count)
-    results[index] = (complete.at(-1) || lines.at(-1) || []).slice()
+    results[index] = candidates(batch, pos.count)
     if (!results[index].length && pos.count) return this.fail()
     if (!pos.count) results[index] = [pos.terminal]
     if (results[index + 1]) reconcile(positions, results, index + 1)

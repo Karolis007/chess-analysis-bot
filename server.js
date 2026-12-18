@@ -32,7 +32,15 @@ async function archive(path, res) {
 async function serve(req, res) {
   if (req.headers.host !== host + ':' + port || req.method !== 'GET') return res.writeHead(403).end()
   const path = req.url.split('?')[0]
-  if (/^\/api\/[a-z0-9_-]{1,50}\/games\/(archives|\d{4}\/\d{2})$/i.test(path)) return archive(path, res)
+  if (/^\/api\/[a-z0-9_-]{1,50}(?:\/games\/(archives|\d{4}\/\d{2}))?$/i.test(path))
+    return archive(path, res)
+  if (/^\/flags\/[a-z]{2}\.svg$/.test(path)) {
+    const asset = new URL('node_modules/flag-icons/flags/4x3/' + path.slice(7), import.meta.url)
+    const data = await readFile(asset)
+    return res
+      .writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' })
+      .end(data)
+  }
   const local = path === '/' ? '/index.html' : path
   if (!/^\/(pieces\/)?[\w-]+\.(html|js|css|svg|wasm)$/.test(local)) return res.writeHead(404).end()
   const file = assets.has(local) ? 'node_modules/' + assets.get(local) : 'public' + local

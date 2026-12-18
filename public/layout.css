@@ -329,3 +329,30 @@ aside > div {
     padding-inline: 10px;
   }
 }
+
+.player .elo {
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--hover);
+  padding: 3px 8px;
+  border-radius: 7px;
+}
+.player .flag {
+  width: 21px;
+  height: 16px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.player .avatar {
+  flex: none;
+}
+@media (max-width: 420px) {
+  .player {
+    gap: 7px;
+  }
+  .player .elo {
+    font-size: 15px;
+  }
+}

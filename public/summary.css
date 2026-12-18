@@ -60,10 +60,7 @@
 .stone.black {
   background: var(--bg);
 }
-#players .stat:not(.names) {
-  font-size: 13px;
-  color: var(--muted);
-}
+
 .accuracy {
   margin: 6px 0 10px;
   font-weight: 600;
@@ -174,5 +171,34 @@
   }
   .names b {
     font-size: 12px;
+  }
+}
+.Brilliant {
+  color: #4ce2d9;
+}
+.Great {
+  color: #76baff;
+}
+.Tricky {
+  color: #bb9fff;
+}
+.Book {
+  color: #e4bc91;
+}
+.Miss {
+  color: #ff948c;
+}
+
+#performance:not(:empty) {
+  margin: 4px 0 10px;
+  font-size: 13px;
+}
+#performance b {
+  color: var(--mint);
+}
+@media (max-width: 420px) {
+  .accuracy b {
+    font-size: 14px;
+    padding-inline: 4px;
   }
 }
