@@ -339,7 +339,7 @@ footer {
 }
 @media (max-width: 880px) {
   :root {
-    --size: min(100vw - 52px, 620px);
+    --size: min(94vw - 50px, 620px);
   }
   header .wrap {
     height: auto;
