@@ -1,100 +1,68 @@
 const preference = 'tempo.sound'
+const clips = ['move-self', 'move-opponent', 'capture', 'castle', 'promote', 'move-check']
+const buffers = new Map()
 let enabled = true
-let audio
+let context
+let current
+let sequence = 0
 
-// Each partial is [frequency in Hz, amplitude, decay time in seconds].
-// Short, uneven resonances give the wooden tap a body and a crisp edge.
-const wood = [
-  [176, 0.11, 0.022],
-  [364, 0.24, 0.016],
-  [582, 0.17, 0.013],
-  [1140, 0.15, 0.009],
-  [1880, 0.12, 0.006],
-  [3090, 0.09, 0.004],
-]
-const bell = [
-  [784, 0.105, 0.078],
-  [1570, 0.035, 0.051],
-  [3124, 0.016, 0.025],
-]
+// The archive player's side stays fixed even when the board is flipped.
+export function cueFor(move, self = 'w') {
+  if (!move) return null
+  if (/[+#]$/.test(move.san)) return 'move-check'
+  if (move.promotion) return 'promote'
+  if (move.san.startsWith('O-O')) return 'castle'
+  if (move.captured) return 'capture'
+  return move.color === self ? 'move-self' : 'move-opponent'
+}
 
-function synth(context, partials, duration, noise = 0) {
-  const rate = context.sampleRate
-  const buffer = context.createBuffer(1, Math.ceil(rate * duration), rate)
-  const samples = buffer.getChannelData(0)
-  const attack = noise ? 0.00035 : 0.004
-  let grain = 0
-  for (let i = 0; i < samples.length; i++) {
-    const t = i / rate
-    let value = 0
-    for (const [hz, amplitude, decay] of partials)
-      value += amplitude * Math.sin(2 * Math.PI * hz * t) * Math.exp(-t / decay)
-    if (noise) {
-      grain = grain * 0.6 + (Math.random() - 0.5) * noise
-      value += grain * Math.exp(-t / 0.004)
-    }
-    samples[i] = value * Math.min(1, t / attack, (duration - t) / 0.008)
+function load(name, decoder) {
+  if (!buffers.has(name)) {
+    const pending = fetch('/sounds/' + name + '.mp3')
+      .then((response) => {
+        if (!response.ok) throw Error('Audio unavailable')
+        return response.arrayBuffer()
+      })
+      .then((data) => decoder.decodeAudioData(data))
+      .catch(() => {
+        buffers.delete(name)
+        return null
+      })
+    buffers.set(name, pending)
   }
-  return buffer
+  return buffers.get(name)
 }
 
 export function unlockSound() {
   if (!enabled || !globalThis.AudioContext) return
   try {
-    if (!audio) {
-      const context = new AudioContext()
-      audio = { context, tap: synth(context, wood, 0.14, 0.36), chime: synth(context, bell, 0.48) }
-    }
-    if (audio.context.state !== 'running') audio.context.resume().catch(() => {})
+    context ??= new AudioContext()
+    if (context.state !== 'running') context.resume().catch(() => {})
   } catch {
-    // A browser without an available audio device can still review games.
-    audio = null
+    // A missing audio device should not interrupt review.
   }
 }
 
-function strike(buffer, delay, pitch, volume) {
-  const { context } = audio
+function stop() {
+  sequence++
+  current?.stop()
+  current = null
+}
+
+export async function playMove(move, self) {
+  stop()
+  const cue = cueFor(move, self)
+  if (!enabled || !cue) return
+  unlockSound()
+  if (!context) return
+  const request = sequence
+  const buffer = await load(cue, context)
+  if (!buffer || request !== sequence || !enabled) return
   const source = context.createBufferSource()
   source.buffer = buffer
-  source.playbackRate.value = pitch
-  const gain = context.createGain()
-  gain.gain.value = volume
-  source.connect(gain).connect(audio.active)
-  source.start(context.currentTime + delay)
-}
-
-function fade() {
-  audio?.active?.gain.setTargetAtTime(0, audio.context.currentTime, 0.004)
-}
-
-export function playMove(move) {
-  unlockSound()
-  if (!enabled || !audio) return
-  fade()
-  const { context, tap, chime } = audio
-  audio.active = context.createGain()
-  audio.active.connect(context.destination)
-  if (!move) return strike(tap, 0, 0.86, 0.48)
-
-  if (move.captured) {
-    strike(tap, 0, 1.48, 0.68)
-    strike(tap, 0.043, 0.81, 0.94)
-  } else if (move.san.startsWith('O-O')) {
-    strike(tap, 0, 0.89, 0.75)
-    strike(tap, 0.092, 1.09, 0.72)
-  } else {
-    const pitch = move.piece === 'p' ? 1.09 : 0.96
-    strike(tap, 0, pitch, 0.76)
-    strike(tap, 0.011, pitch * 1.17, 0.17)
-  }
-
-  if (move.san.endsWith('#')) {
-    strike(chime, 0.07, 0.75, 0.85)
-    strike(chime, 0.19, 1, 0.95)
-  } else if (move.promotion) {
-    strike(chime, 0.07, 1, 0.8)
-    strike(chime, 0.15, 1.5, 0.65)
-  } else if (move.san.endsWith('+')) strike(chime, 0.068, 1.25, 0.85)
+  source.connect(context.destination)
+  source.start()
+  current = source
 }
 
 export function setupSound(button) {
@@ -105,6 +73,10 @@ export function setupSound(button) {
   try {
     enabled = localStorage.getItem(preference) !== 'off'
   } catch {}
+  if (globalThis.OfflineAudioContext) {
+    const decoder = new OfflineAudioContext(2, 1, 48000)
+    for (const clip of clips) load(clip, decoder)
+  }
   function update() {
     button.setAttribute('aria-pressed', String(enabled))
     button.title = enabled ? 'Mute sounds' : 'Unmute sounds'
@@ -113,8 +85,8 @@ export function setupSound(button) {
   button.onclick = () => {
     enabled = !enabled
     update()
-    if (enabled) playMove()
-    else fade()
+    if (enabled) unlockSound()
+    else stop()
     try {
       localStorage.setItem(preference, enabled ? 'on' : 'off')
     } catch {}

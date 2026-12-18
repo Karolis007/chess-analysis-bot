@@ -36,19 +36,26 @@ test('review, mobile navigation and archive', async () => {
     page.on('pageerror', (e) => errors.push(e.message))
     await page.addInitScript(monitorPlayback)
     await page.goto('http://127.0.0.1:4321/')
+    assert.equal(await page.isVisible('#start'), false)
+    await checkGraph(page)
+    await page.waitForFunction(() => document.querySelector('#progress').textContent.includes('Refining'))
+    assert.equal(await page.isVisible('#start'), false)
     await page.waitForFunction(
       () => document.querySelector('#progress').textContent.includes('complete'),
       null,
       { timeout: 60000 },
     )
     assert.match(await page.evaluate(() => window.engineName), /^id name Stockfish 19\b/)
+    assert.equal(await page.locator('#board [data-square=e4] img').count(), 1)
+    assert.equal(await page.isVisible('#start'), true)
     await checkSummary(page)
+    await checkPractice(page)
     await checkPlayback(page)
     assert.equal(await page.locator('#lines button').count(), 3)
     await page.click('#ply30')
     assert.match(await page.innerText('#tip'), /mate in 2/)
     assert.match(await page.innerText('#grade'), /Mistake|Blunder/)
-    assert.match(await page.innerText('#tip'), /Qxd7/)
+    assert.doesNotMatch(await page.innerText('#tip'), /Qxd7|instead/i)
     await page.click('#ply29')
     assert.doesNotMatch(await page.innerText('#grade'), /Blunder/)
     await page.locator('#lines button').nth(1).click()
@@ -56,6 +63,8 @@ test('review, mobile navigation and archive', async () => {
     await page.click('#back')
     await page.click('#last')
     assert.match(await page.innerText('#tip'), /checkmate/)
+    assert.equal(await page.innerText('#score'), '1-0')
+    assert.equal(await page.locator('#white').evaluate((n) => n.style.height), '100%')
     await page.click('#flip')
     await page.setViewportSize({ width: 375, height: 812 })
     assert.equal(await page.evaluate(() => document.body.scrollWidth), 375)
@@ -111,6 +120,10 @@ async function checkSummary(page) {
 async function checkPlayback(page) {
   const strikes = () => page.evaluate(() => window.strikes)
   assert.equal(await strikes(), 0)
+  await page.click('#next')
+  const forward = await strikes()
+  await page.click('#prev')
+  assert.equal(await strikes(), forward + 1)
   await page.click('#next')
   const first = await strikes()
   assert.ok(first > 0)
@@ -254,3 +267,77 @@ test('a partial search with duplicated moves cannot replace a full set', () => {
   ])
   assert.deepEqual(candidates(batch, 3), [first, second, third])
 })
+
+async function checkPractice(page) {
+  const tile = (s) => page.locator('[data-square="' + s + '"]')
+  const board = page.locator('#board')
+  const start = await board.getAttribute('aria-label')
+  await page.click('#sound')
+  await tile('e7').dragTo(tile('e4'))
+  assert.equal(await board.getAttribute('aria-label'), start)
+  await tile('c7').dragTo(tile('c5'))
+  await tile('g1').dragTo(tile('f3'))
+  await page.waitForSelector('#board.trial')
+  await page.waitForSelector('#lines button')
+  assert.match(await page.innerText('#tip'), /c5\s+Nf3/)
+  assert.equal(await page.locator('#moves .current').getAttribute('id'), 'ply1')
+  await page.click('#next')
+  assert.equal(await board.getAttribute('aria-label'), start)
+  await tile('c7').click()
+  await tile('c5').click()
+  await page.click('#prev')
+  assert.equal(await board.getAttribute('aria-label'), start)
+  await page.click('#first')
+  for (const [a, b] of [
+    ['f2', 'f3'],
+    ['e7', 'e5'],
+    ['g2', 'g4'],
+    ['d8', 'h4'],
+  ]) {
+    await tile(a).dragTo(tile(b))
+  }
+  assert.equal(await page.innerText('#score'), '0-1')
+  assert.equal(await page.locator('#white').evaluate((n) => n.style.height), '0%')
+  await page.click('#back')
+  await page.click('#ply1')
+  await page.click('#sound')
+}
+
+test('promotion options and board orientation on a touch screen', async () => {
+  const browser = await chromium.launch({ channel: 'chrome' })
+  try {
+    const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 812 } })
+    await page.goto('http://127.0.0.1:4321/')
+    await page.evaluate(async () => {
+      const { open } = await import('/studio.js')
+      const { sample } = await import('/archive.js')
+      open({ ...sample, pgn: '[SetUp "1"]\n[FEN "7k/P7/8/8/8/8/8/7K w - - 0 1"]\n\n1. a8=Q+ *' })
+    })
+    await page.tap('#start')
+    await page.tap('#first')
+    await page.tap('#flip')
+    await page.tap('[data-square="a7"]')
+    await page.tap('[data-square="a8"]')
+    await page.tap('#promotions [title="Promote to Knight"]')
+    assert.match(await page.innerText('#tip'), /a8=N/)
+    await page.tap('#prev')
+    assert.equal(await page.locator('[data-square="a7"] img').count(), 1)
+  } finally {
+    await browser.close()
+  }
+})
+
+async function checkGraph(page) {
+  const initial = await page.locator('#board').getAttribute('aria-label')
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('#trend')
+    const ctx = canvas.getContext('2d')
+    const filled = (x) => ctx.getImageData(x, canvas.height - 2, 1, 1).data[3] > 0
+    return filled(80) && !filled(810)
+  })
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('#trend')
+    return canvas.getContext('2d').getImageData(898, canvas.height - 2, 1, 1).data[3] > 0
+  })
+  assert.equal(await page.locator('#board').getAttribute('aria-label'), initial)
+}

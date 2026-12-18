@@ -25,6 +25,14 @@ function flag(code) {
 export function player(id, data, black, other) {
   const result = data.result === 'win' ? '1' : other.result === 'win' ? '0' : '½'
   const avatar = el('span', data.username[0].toUpperCase(), 'avatar ' + (black ? 'dark' : ''))
+  if (data.avatar) {
+    const picture = el('img', '', 'portrait')
+    picture.alt = ''
+    picture.referrerPolicy = 'no-referrer'
+    picture.onerror = () => picture.remove()
+    picture.src = data.avatar
+    avatar.append(picture)
+  }
   $(id).replaceChildren(
     avatar,
     el('b', data.username),
@@ -42,10 +50,13 @@ export function draw(board, move, flip) {
       file = 'abcdefgh'[flip ? 7 - col : col],
       rank = flip ? row + 1 : 8 - row
     const sq = el('div', '', (row + col) % 2 ? 'green' : 'ivory')
+    sq.dataset.square = file + rank
+    if (p) sq.dataset.side = p.color
     if ([move?.from, move?.to].includes(file + rank)) sq.classList.add('lit')
     if (p) {
       const img = el('img')
       img.src = 'pieces/' + p.color + p.type.toUpperCase() + '.svg'
+      img.draggable = false
       img.alt = ''
       sq.append(img)
     }

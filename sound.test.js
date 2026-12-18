@@ -1,51 +1,62 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
+import { cueFor } from './public/sound.js'
 
-// Render into memory so the test exercises Web Audio without playing on the user's speakers.
-async function render(move) {
+const examples = [
+  [{ san: 'e4', color: 'w' }, 'move-self'],
+  [{ san: 'e5', color: 'b' }, 'move-opponent'],
+  [{ san: 'exd6', captured: 'p' }, 'capture'],
+  [{ san: 'O-O-O' }, 'castle'],
+  [{ san: 'axb8=N', promotion: 'n', captured: 'r' }, 'promote'],
+  [{ san: 'Bxf7+', captured: 'p' }, 'move-check'],
+]
+
+test('selects one clip, with check taking priority over other actions', () => {
+  for (const [move, name] of examples) assert.equal(cueFor(move), name)
+  assert.equal(cueFor({ san: 'O-O' }), 'castle')
+  assert.equal(cueFor({ san: 'O-O+' }), 'move-check')
+  assert.equal(cueFor({ san: 'a8=Q#', promotion: 'q' }), 'move-check')
+  assert.equal(cueFor({ san: 'e5', color: 'b' }, 'b'), 'move-self')
+  assert.equal(cueFor({ san: 'e4', color: 'w' }, 'b'), 'move-opponent')
+  assert.equal(cueFor(null), null)
+})
+
+// Render in memory and compare the output against each original decoded MP3.
+async function render([move, name]) {
   let context
   window.AudioContext = class extends OfflineAudioContext {
     constructor() {
-      super(1, 48000, 48000)
+      super(2, 48000, 48000)
       context = this
     }
     async resume() {}
   }
-  const { playMove } = await import('./sound.js?' + encodeURIComponent(move.san))
-  playMove(move)
-  const samples = (await context.startRendering()).getChannelData(0)
-  const peak = (start, end) =>
-    samples.subarray(start * 48, end * 48).reduce((max, value) => Math.max(max, Math.abs(value)), 0)
+  const { playMove } = await import('./sound.js?test=' + name)
+  await playMove(move)
+  const response = await fetch('/sounds/' + name + '.mp3')
+  const expected = await context.decodeAudioData(await response.arrayBuffer())
+  const output = (await context.startRendering()).getChannelData(0)
+  const reference = expected.getChannelData(0)
   return {
-    peak: peak(0, 1000),
-    earlyTap: peak(35, 70),
-    lateTap: peak(80, 110),
-    ring: peak(115, 145),
-    finish: peak(190, 230),
+    type: response.headers.get('Content-Type'),
+    audible: output.some((x) => Math.abs(x) > 0.01),
+    matches: reference.every((x, i) => Math.abs(output[i] - x) < 0.00001),
   }
 }
 
-test('wooden taps, captures, castling and check signals are audible and distinct', async () => {
+test('all six MP3s decode and play at original speed and volume', async () => {
   const browser = await chromium.launch({ channel: 'chrome' })
   try {
     const page = await browser.newPage()
-    await page.route('http://localhost/', (route) => route.fulfill({ body: '<!doctype html>' }))
-    await page.route('**/sound.js*', (route) => route.fulfill({ path: 'public/sound.js' }))
-    await page.goto('http://localhost/')
-    const move = await page.evaluate(render, { san: 'e4', piece: 'p' })
-    const capture = await page.evaluate(render, { san: 'exd5', captured: 'p' })
-    const castle = await page.evaluate(render, { san: 'O-O' })
-    const check = await page.evaluate(render, { san: 'Bxf7+', captured: 'p' })
-    const mate = await page.evaluate(render, { san: 'Rd8#' })
-    const promotion = await page.evaluate(render, { san: 'a8=Q', promotion: 'q' })
-    for (const cue of [move, capture, castle, check, mate, promotion])
-      assert.ok(cue.peak > 0.1 && cue.peak < 1)
-    assert.ok(capture.earlyTap > move.earlyTap * 2)
-    assert.ok(castle.lateTap > capture.lateTap * 2)
-    assert.ok(check.ring > capture.ring * 2)
-    assert.ok(mate.finish > check.finish * 2)
-    assert.ok(promotion.finish > check.finish)
+    await page.route('http://127.0.0.1:4321/', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+    )
+    await page.goto('http://127.0.0.1:4321/')
+    for (const example of examples) {
+      const result = await page.evaluate(render, example)
+      assert.deepEqual(result, { type: 'audio/mpeg', audible: true, matches: true }, example[1])
+    }
   } finally {
     await browser.close()
   }

@@ -54,20 +54,24 @@ function describe(g, user) {
   }
 }
 
-const countries = new Map()
-async function playerCountry(name) {
+const profiles = new Map()
+async function playerProfile(name) {
   const key = normalize(name)
-  if (countries.has(key)) return countries.get(key)
+  if (profiles.has(key)) return profiles.get(key)
   const profile = await request(key, AbortSignal.timeout(10000))
   const code = profile.country?.match(/\/country\/([a-z]{2})$/i)?.[1].toUpperCase()
-  countries.set(key, code)
-  return code
+  const avatar = /^https:\/\/images\.chesscomfiles\.com\//i.test(profile.avatar)
+    ? profile.avatar
+    : null
+  const details = { country: code, avatar }
+  profiles.set(key, details)
+  return details
 }
-export async function loadCountries(game) {
+export async function loadProfiles(game) {
   if (game.demo) return
   for (const player of [game.white, game.black]) {
     try {
-      player.country = await playerCountry(player.username)
+      Object.assign(player, await playerProfile(player.username))
     } catch {
       continue
     }

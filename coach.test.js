@@ -34,27 +34,28 @@ test('forks require real capture threats and pins identify the king', () => {
   assert.match(coach({ move: pin }), /pins the knight on c3 to the king/)
 })
 
-test('errors mention the engine refutation and a better move, with no criticism for a good move', () => {
+test('errors explain the consequence in one sentence and leave alternatives to the board', () => {
   const [, , move, reply] = moves('1. e4 e5 2. Qg4 Nf6')
   const best = new Chess(move.before).move('Nf3')
   const options = { move, top: [best], after: [reply] }
   const tip = coach({ ...options, label: 'Mistake' })
   assert.match(tip, /Nf6.*queen on g4/)
-  assert.match(tip, /Nf3.*attacks the pawn on e5/)
+  assert.doesNotMatch(tip, /Nf3|instead/i)
+  assert.equal(tip.split('.').length, 2)
   assert.doesNotMatch(coach({ ...options, label: 'Excellent' }), /Instead|better move/)
 })
 
-test('a missed immediate mate names the correct side and winning move', () => {
+test('a missed immediate mate explains the lost opportunity', () => {
   const [, , , move] = moves('1. f3 e5 2. g4 Nc6')
   const mate = new Chess(move.before).move('Qh4#')
-  assert.match(coach({ move, top: [mate] }), /Black.*checkmate.*Qh4#/)
+  assert.match(coach({ move, top: [mate] }), /Black missed an immediate checkmate\.$/)
 })
 
 test('the Opera Game finish explains a forced queen sacrifice and the mating rook’s protection', () => {
   const [offer, take, mate] = moves(sample.pgn).slice(-3)
   const evaluation = { cp: 99999, mate: 1 }
   const tip = coach({ move: offer, after: [take, mate], evaluation })
-  assert.match(tip, /queen sacrifice.*Nxb8.*Rd8#/)
+  assert.match(tip, /queen sacrifice.*mate in 1/)
   assert.match(coach({ move: take, after: [mate], evaluation }), /only legal move/)
   assert.match(coach({ move: mate }), /bishop on g5.*rook on d8.*checkmate/)
 })
@@ -73,11 +74,11 @@ test('a knight fork matters more than the pawn taken along the way', () => {
   const top = [new Chess(move.before).move('Qd3')]
   const after = [board.move('Nxc3')]
   const tip = coach({ move, top, after, label: 'Blunder' })
-  assert.match(tip, /Nxc3.*forks the queen on e2 and the rook on b1.*Qd3/)
+  assert.match(tip, /Nxc3.*forks the queen on e2 and the rook on b1\.$/)
   const miss = new Chess(move.after).move('c4')
   const winning = [...after, board.move('Qg4'), board.move('Nxb1')]
   const opportunity = coach({ move: miss, top: winning, label: 'Miss' })
-  assert.match(opportunity, /Black missed Nxc3.*forks.*Qg4.*Nxb1 takes the rook/)
+  assert.match(opportunity, /misses a chance to fork the queen on e2 and the rook on b1\.$/)
 })
 
 test('a bishop with an equal exchange available is not trapped', () => {
@@ -102,6 +103,6 @@ test('a queen recapture can lead to a queen trade, not the loss of a queen for a
   const move = board.move('Qxg5')
   const after = [board.move('Qxg5+'), board.move('Nxg5')]
   const tip = coach({ move, after, label: 'Best' })
-  assert.match(tip, /takes the bishop.*trades queens.*Qxg5\+.*Nxg5/)
+  assert.match(tip, /takes the bishop.*trade of queens\.$/)
   assert.doesNotMatch(tip, /queen for a bishop/)
 })

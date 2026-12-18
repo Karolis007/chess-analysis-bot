@@ -1,7 +1,9 @@
-import { loadCountries } from './archive.js'
+import { loadProfiles } from './archive.js'
 import { Chess } from 'chess.js'
 import { parse, describeLine, coach, variation } from './chesslogic.js'
-import { run, score } from './engine.js'
+import { boardInput } from './boardInput.js'
+import { Variation, meter } from './explore.js'
+import { run } from './reviewEngine.js'
 import { setupSound, playMove, unlockSound } from './sound.js'
 import { $, icons, draw, player, renderLines, moveList } from './ui.js'
 
@@ -13,6 +15,8 @@ function summary(active) {
   pause()
   $('studio').classList.toggle('overview', active)
   if (active) {
+    resetPractice()
+    renderBoard()
     setup(game)
     refresh(positions, results, game)
     $('summaryProgress').textContent = $('progress').textContent
@@ -34,12 +38,19 @@ let game,
   step = 0
 const end = () => positions.length - 1
 const base = () => Math.max(0, ply - 1)
+let started, quickTime
 export function open(g) {
+  const now = performance.now()
   const parsed = annotate(parse(g.pgn), g)
+  resetPractice()
   job?.stop()
+  started = now
+  quickTime = null
+  $('progress').title = $('summaryProgress').title = ''
+  playMove(null)
   game = g
   if (!g.demo)
-    loadCountries(g).then(() => {
+    loadProfiles(g).then(() => {
       if (game === g) renderPlayers()
     })
   positions = parsed
@@ -49,6 +60,7 @@ export function open(g) {
   $('tag').textContent = g.demo ? 'Sample game' : g.outcome
   $('meta').textContent =
     g.time_class + (g.demo ? '' : ' · ' + new Date(g.end_time * 1000).toLocaleDateString())
+  $('begin').hidden = true
   $('progress').textContent = 'Starting engine…'
   moveList(positions, jump)
   jump(1, { silent: true })
@@ -62,11 +74,24 @@ export function open(g) {
     },
   })
 }
-function update(data, index, left, start) {
+function progress({ left, phase, total }) {
+  const pct = Math.floor(((total - left) * 100) / total)
+  const elapsed = ((performance.now() - started) / 1000).toFixed(1) + 's'
+  if (phase === 'quick') {
+    if (left) return 'Quick pass ' + pct + '%'
+    quickTime = elapsed
+    return 'Preliminary · ' + elapsed
+  }
+  if (left) return 'Refining · ' + pct + '%'
+  return 'Analysis complete · ' + elapsed
+}
+function update(data, index, start, state) {
   results = data
-  $('progress').textContent = left
-    ? 'Analyzing ' + Math.round(100 - (left * 100) / positions.length) + '%'
-    : 'Analysis complete'
+  $('begin').hidden = state.phase !== 'deep' || state.left !== 0
+  $('progress').textContent = progress(state)
+  if (quickTime) {
+    $('summaryProgress').title = $('progress').title = 'First pass in ' + quickTime
+  }
   for (let i = start; i <= index + 2; i++) {
     if (!i || i > end()) continue
     prepare(positions[i], results[i - 1])
@@ -77,7 +102,7 @@ function update(data, index, left, start) {
     refresh(positions, results, game)
     $('summaryProgress').textContent = $('progress').textContent
   }
-  if (start <= ply && index >= ply - 2) show()
+  if (!trial && !input.busy() && start <= ply && index >= ply - 2) show()
 }
 function show() {
   const pos = positions[base()],
@@ -111,15 +136,40 @@ function renderPlayers() {
   player('north', flip ? game.white : game.black, !flip, flip ? game.black : game.white)
   player('south', flip ? game.black : game.white, flip, flip ? game.white : game.black)
 }
+let displayed, trial
+const input = boardInput({ position: () => displayed, play: tryMove, pause })
+function tryMove(move) {
+  if (displayed.isGameOver()) return
+  trial ??= new Variation(displayed.fen(), renderTrial)
+  trial.add(move)
+}
+function renderTrial(move) {
+  if (move) playCue(move)
+  displayed = trial.board
+  $('studio').classList.add('practicing')
+  $('board').classList.add('trial')
+  if (move || !input.busy()) draw(displayed, trial.moves.at(-1), flip)
+  renderPlayers()
+  meter(displayed, displayed.isDraw() ? { cp: 0 } : trial.lines[0], flip)
+  trial.details()
+  for (const id of ['first', 'prev', 'next', 'last', 'back']) $(id).disabled = false
+  $('play').disabled = true
+}
+function resetPractice() {
+  input.clear()
+  trial?.stop()
+  trial = null
+  $('studio').classList.remove('practicing')
+  $('board').classList.remove('trial')
+}
 function renderBoard() {
   const active = preview >= 0
   const m = active ? lines[preview].moves[step] : positions[ply].move
-  draw(new Chess(m?.after || positions[0].fen), m, flip)
+  displayed = new Chess(m?.after || positions[0].fen)
+  draw(displayed, m, flip)
   renderPlayers()
   const line = active ? results[base()][preview] : results[ply]?.[0]
-  $('score').textContent = score(line)
-  $('white').style.height = 50 + 47 * Math.tanh((line?.cp || 0) / 450) + '%'
-  $('bar').className = (flip ? 'flipped ' : '') + (line?.cp < 0 ? 'negative' : '')
+  meter(displayed, line, flip)
   $('prev').disabled = $('first').disabled = !active && !ply
   $('next').disabled = active ? step === lines[preview].moves.length - 1 : ply === end()
   $('last').disabled = !active && ply === end()
@@ -129,17 +179,24 @@ function renderBoard() {
     $('side').textContent =
       'Preview · ' + m.san + ' · ' + (step + 1) + ' / ' + lines[preview].moves.length
 }
+function playCue(move) {
+  return playMove(move, game.flip ? 'b' : 'w')
+}
 function choose(i) {
+  input.clear()
   pause()
+  const previous = lines[preview]?.moves[step]
   preview = i === preview ? -1 : i
   step = 0
   show()
-  playMove(lines[preview]?.moves[step])
+  playCue(lines[preview]?.moves[step] ?? previous)
 }
 function jump(i, { auto = false, silent = false } = {}) {
   if (!auto) pause()
   const next = Math.max(0, Math.min(i, end()))
-  if (!silent && (next !== ply || preview >= 0)) playMove(next > ply ? positions[next].move : null)
+  const leaving = trial?.moves.at(-1) ?? lines?.[preview]?.moves[step]
+  if (!silent && (next !== ply || leaving)) playCue(leaving ?? positions[Math.max(next, ply)].move)
+  resetPractice()
   preview = -1
   ply = next
   job?.prioritize(ply)
@@ -150,12 +207,15 @@ function jump(i, { auto = false, silent = false } = {}) {
   show()
 }
 function advance(delta) {
+  if (trial) return jump(ply)
+  input.clear()
   if (preview < 0) return jump(ply + delta)
   if (step + delta < 0) return jump(ply)
   if (step + delta >= lines[preview].moves.length) return
+  const cue = lines[preview].moves[delta > 0 ? step + 1 : step]
   step += delta
   renderBoard()
-  playMove(delta > 0 ? lines[preview].moves[step] : null)
+  playCue(cue)
 }
 export function pause() {
   if (!timer) return
@@ -184,7 +244,9 @@ $('back').onclick = () => jump(ply)
 $('prev').onclick = () => advance(-1)
 $('next').onclick = () => advance(1)
 $('flip').onclick = () => {
+  input.clear()
   flip = !flip
+  if (trial) return renderTrial()
   renderBoard()
 }
 document.addEventListener('keydown', (e) => {

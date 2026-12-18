@@ -14,6 +14,7 @@ export function parseInfo(msg, sign) {
 }
 export function score(line) {
   if (!line) return '…'
+  if (line.mate === 0) return line.cp > 0 ? '1-0' : '0-1'
   if (line.mate != null) return (line.cp < 0 ? '−' : '') + 'M' + Math.abs(line.mate)
   return (line.cp > 0 ? '+' : '') + (line.cp / 100).toFixed(2)
 }
@@ -69,70 +70,33 @@ export function candidates(batch, count) {
   )
   return (unique.findLast((lines) => lines.length === count) || unique.at(-1) || []).slice()
 }
-export function run(positions, events) {
-  return new Analysis(positions, events)
-}
-class Analysis {
+// One UCI search at a time per worker. Each position gets a clean hash.
+export class Search {
   worker = new Worker('/fish.js')
-  results = []
-  constructor(positions, events) {
-    this.positions = positions
-    this.events = events
-    this.focus = events.focus
-    this.pending = new Set(positions.keys())
+  constructor(fail) {
+    this.fail = fail
     this.worker.onmessage = ({ data }) => this.receive(data)
-    this.worker.onerror = () => this.fail()
-    this.guard()
+    this.worker.onerror = fail
     this.send('uci')
-  }
-  prioritize(index) {
-    this.focus = index
   }
   send(command) {
     this.worker.postMessage(command)
-  }
-  guard() {
-    clearTimeout(this.timeout)
-    this.timeout = setTimeout(() => this.fail(), 30000)
   }
   stop() {
     clearTimeout(this.timeout)
     this.worker.terminate()
   }
-  fail() {
-    this.stop()
-    this.events.error()
+  search(request, done) {
+    this.request = request
+    this.done = done
+    this.timeout = setTimeout(this.fail, 30000)
+    if (this.ready) this.start()
   }
-  next() {
-    if (!this.pending.size) return this.stop()
-    const { focus, pending } = this
-    this.index = [focus - 1, focus].find((i) => pending.has(i)) ?? pending.values().next().value
-    pending.delete(this.index)
+  start() {
     this.batch = new Map()
-    this.guard()
-    const position = this.positions[this.index]
-    if (!position.count) return this.finish()
-    // Reset search history so jumping ahead doesn't change a game's grades.
     this.send('ucinewgame')
-    this.send(positionCommand(this.positions, this.index))
-    this.send('go depth 15 nodes 300000')
-  }
-  finish() {
-    const { positions, index, batch, results } = this
-    const pos = positions[index]
-    results[index] = candidates(batch, pos.count)
-    if (!results[index].length && pos.count) return this.fail()
-    if (!pos.count) {
-      const mate = pos.terminal === 'checkmate'
-      results[index] = [
-        { cp: mate ? -pos.sign * 100000 : 0, mate: mate ? 0 : null, terminal: true },
-      ]
-    }
-    if (results[index + 1]) reconcile(positions, results, index + 1)
-    let start = index
-    while (reconcile(positions, results, start)) start--
-    this.events.update(results, index, this.pending.size, start)
-    this.next()
+    this.send(this.request.position)
+    this.send(this.request.limit)
   }
   receive(data) {
     if (data === 'uciok') {
@@ -140,10 +104,21 @@ class Analysis {
       this.send('isready')
       return
     }
-    if (data === 'readyok') return this.next()
-    if (data.startsWith('bestmove')) return this.finish()
+    if (data === 'readyok') {
+      this.ready = true
+      if (this.request) this.start()
+      return
+    }
     if (!this.batch) return
-    const line = parseInfo(data, this.positions[this.index].sign)
+    if (data.startsWith('bestmove')) {
+      clearTimeout(this.timeout)
+      const lines = candidates(this.batch, this.request.count)
+      this.batch = null
+      if (!lines.length) return this.fail()
+      this.done(lines)
+      return
+    }
+    const line = parseInfo(data, this.request.sign)
     if (!line) return
     if (!this.batch.has(line.depth)) this.batch.set(line.depth, [])
     this.batch.get(line.depth)[line.rank - 1] = line

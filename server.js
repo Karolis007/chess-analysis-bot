@@ -17,6 +17,7 @@ const mime = {
   '.css': 'text/css',
   '.svg': 'image/svg+xml',
   '.wasm': 'application/wasm',
+  '.mp3': 'audio/mpeg',
 }
 
 async function archive(path, res) {
@@ -25,12 +26,16 @@ async function archive(path, res) {
     signal: AbortSignal.timeout(30000),
   })
   const data = await upstream.arrayBuffer()
-  res.writeHead(upstream.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  res.writeHead(upstream.status, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+  })
   res.end(Buffer.from(data))
 }
 
 async function serve(req, res) {
-  if (req.headers.host !== host + ':' + port || req.method !== 'GET') return res.writeHead(403).end()
+  if (req.headers.host !== host + ':' + port || req.method !== 'GET')
+    return res.writeHead(403).end()
   const path = req.url.split('?')[0]
   if (/^\/api\/[a-z0-9_-]{1,50}(?:\/games\/(archives|\d{4}\/\d{2}))?$/i.test(path))
     return archive(path, res)
@@ -42,7 +47,11 @@ async function serve(req, res) {
       .end(data)
   }
   const local = path === '/' ? '/index.html' : path
-  if (!/^\/(pieces\/)?[\w-]+\.(html|js|css|svg|wasm)$/.test(local)) return res.writeHead(404).end()
+  if (
+    !/^\/(pieces\/)?[\w-]+\.(html|js|css|svg|wasm)$/.test(local) &&
+    !/^\/sounds\/[a-z-]+\.mp3$/.test(local)
+  )
+    return res.writeHead(404).end()
   const file = assets.has(local) ? 'node_modules/' + assets.get(local) : 'public' + local
   const data = await readFile(new URL(file, import.meta.url))
   res.writeHead(200, { 'Content-Type': mime[extname(local)], 'X-Content-Type-Options': 'nosniff' })

@@ -1,0 +1,103 @@
+.surface {
+  position: relative;
+  width: var(--size);
+}
+#studio:not(.overview) #board {
+  touch-action: none;
+}
+#studio:not(.overview) #board [data-side] img {
+  cursor: grab;
+}
+#board.trial .green {
+  background: #99bcb1;
+}
+#board.trial .ivory {
+  background: #fbf9eb;
+}
+#board.trial .lit {
+  background: #dee995;
+}
+#board .origin {
+  box-shadow: inset 0 0 0 4px var(--mint);
+}
+#board .moving img {
+  opacity: 0.28;
+}
+#board .target:after {
+  content: '';
+  position: absolute;
+  width: 25%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #153d3866;
+}
+#board .target[data-side]:after {
+  width: 83%;
+  background: transparent;
+  border: 4px solid #153d3866;
+}
+.dragging {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 6px #10141666);
+}
+#promotions {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #10141670;
+  z-index: 2;
+  border-radius: 13px;
+  gap: 5px;
+}
+#promotions button {
+  background: var(--text);
+  color: var(--bg);
+  padding: 4px;
+  min-height: 42px;
+  min-width: 36px;
+}
+#promotions button:hover {
+  background: var(--mint);
+}
+#promotions img {
+  width: clamp(35px, 9vw, 54px);
+}
+.avatar {
+  position: relative;
+  overflow: hidden;
+}
+.portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.practicing #tip {
+  max-height: 75px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.practicing #lines {
+  color: var(--muted);
+  font-size: 14px;
+}
+.practicing #lines button {
+  color: var(--text);
+}
+.practicing #back {
+  background: var(--tint);
+}
+.practicing #back svg {
+  color: var(--mint);
+}
+#summaryProgress,
+#progress {
+  font-size: 12px;
+  text-align: right;
+}

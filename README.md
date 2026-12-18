@@ -4,6 +4,18 @@ Review completed Chess.com games with Stockfish 19 running in your browser. Comp
 
 ![Tempo showing the Opera Game, a missed defense and three candidate moves](docs/tempo.png)
 
+## Recent features
+
+- Six move sounds that also play when rewinding
+- A quick Stockfish pass followed by full analysis, with critical positions checked first
+- Elapsed time and an animated advantage graph
+- **Start review** appears when refinement finishes
+- Drag-and-drop and touch practice with legal move hints, promotion choices and live engine suggestions
+- A lighter practice board that returns to the recorded move with either navigation arrow
+- Chess.com profile pictures with initials as a fallback
+- A full evaluation bar and a 1-0 or 0-1 result at checkmate
+- One-sentence coach tips
+
 ## Quick start
 
 Install [Node.js](https://nodejs.org/) 22 or newer with npm, then run the following commands.
@@ -21,12 +33,16 @@ Open [Tempo](http://127.0.0.1:4321/) and leave the server running. On Windows, y
 
 1. Explore the included 1858 Opera Game or enter a Chess.com username. Public games load one month at a time, newest first.
 2. Search by opponent or opening and filter by result or time control. Select a standard chess game to open its summary.
-3. Compare move counts, accuracy and the evaluation graph. Choose **Start review** to inspect individual moves while analysis continues.
+3. Compare move counts, accuracy and the evaluation graph. Once refinement finishes, choose **Start review** to inspect individual moves.
 4. Select a move to see coaching notes and up to three alternatives from the position before it. Select a line to preview it, use the arrow keys to step through it, and press **Escape** to return to the game.
 
 Positive scores favor White. Negative scores favor Black. **M** indicates forced mate. Select or hover over any move to see its grade. The move list marks the end of the opening book, key best moves, special grades and serious errors. Inaccuracies appear in amber. The summary counts every grade.
 
-The speaker button under the board toggles sound. Tempo synthesizes its own wooden taps, captures, castling and chimes for check, promotion and mate. Moving through variations and autoplay also use these sounds. Background analysis stays quiet.
+The speaker button toggles the six MP3 cues in `public/sounds/`. Check and checkmate take priority, followed by promotion, castling, capture and regular moves. Self and opponent follow the selected account even after flipping the board. Forward navigation, variations and autoplay use the same cues. Going back plays the cue of the move being undone. The coach explains the move in one sentence.
+
+## Practice a variation
+
+In the review, drag a piece or select its starting and destination squares. Legal destinations appear on selection. The board lightens during practice and the move list stays on the recorded move. Continue playing either side or choose an engine suggestion. Use either navigation arrow, the return button or Escape to restore the original position. Checkmate fills the evaluation bar with the winning color and shows the game result.
 
 ## Understanding accuracy
 
@@ -54,11 +70,11 @@ Tactics can overlap other categories. See [the scoring implementation](public/st
 
 ## Analysis and privacy
 
-Tempo loads the full single-threaded [Stockfish 19](https://stockfishchess.org/blog/2026/stockfish-19/) build from the local server (about 95 MiB). Each position gets up to 300,000 nodes or depth 15, whichever comes first, across three candidate lines. Searches replay the game history to account for repetition. Tempo resets the engine between positions to keep results consistent when you jump ahead.
+Tempo loads the full single-threaded [Stockfish 19](https://stockfishchess.org/blog/2026/stockfish-19/) build from the local server (about 95 MiB). The preliminary pass searches to depth 9 or 12,000 nodes per position. Its scores and move grades can change. The full pass prioritizes the selected move, swings, sacrifices and forced mates, then checks every remaining position using the original depth 15 or 300,000-node limit across three candidate lines. Depending on available hardware, one to three workers can run simultaneously. Practice lines are independent and use depth 13 or 80,000 nodes. Searches replay the game history to account for repetition. Tempo resets the engine between positions to keep results consistent when you jump ahead.
 
 Coaching uses legal moves, board features and engine lines. For instance, it checks possible escapes and exchanges before calling a piece trapped. The exchange check looks ahead up to four captures on a square. Longer combinations and indirect defenses can still be missed.
 
-The Node server listens on the local loopback interface. It requests public archives by username and month and looks up public profile countries for both players. No account password or API key is required. The browser remembers the last username and sound preference in local storage. Public archives may lag behind play. Use **Refresh** to retry an incomplete import.
+The Node server listens on the local loopback interface. It requests public archives by username and month and looks up public profile countries and avatars for both players. Profile pictures are loaded directly from the Chess.com image host when available. No account password or API key is required. The browser remembers the last username and sound preference in local storage. Public archives may lag behind play. Use **Refresh** to retry an incomplete import.
 
 ## Development
 
