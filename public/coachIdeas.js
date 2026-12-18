@@ -1,24 +1,9 @@
 import { Chess } from 'chess.js'
-import { piece, value, targets, trapped, capturedSquare, recaptures } from './tactics.js'
+import { piece, value, targets, pinBehind, trapped, capturedSquare, recaptures } from './tactics.js'
 
 const center = ['d4', 'e4', 'd5', 'e5']
 const description = (p) => `the ${piece[p.type]} on ${p.square}`
 export const side = (color) => (color === 'w' ? 'White' : 'Black')
-
-function pin(m, board, target) {
-  if (!'brq'.includes(m.piece) || target.type === 'k' || board.isCheck()) return
-  const without = new Chess(m.after)
-  without.remove(target.square)
-  for (const type of ['k', 'q']) {
-    const behind = board.findPiece({ color: target.color, type })
-    const exposed = behind.some(
-      (s) =>
-        !board.attackers(s, m.color).includes(m.to) && without.attackers(s, m.color).includes(m.to),
-    )
-    if (exposed && value[type] > value[target.type])
-      return `pins ${description(target)} to the ${piece[type]}`
-  }
-}
 
 // A queen behind a bishop or rook can reinforce an attack even though
 // the intervening friendly piece blocks her direct line to the target.
@@ -47,12 +32,23 @@ function battery(m, board, hits) {
   }
 }
 
+// A target only matters when the attack can win something: the king, a piece
+// worth more than the attacker, or an undefended piece that can't hit back.
+export function real(m, board, hits) {
+  return hits.filter((p) => {
+    if (p.type === 'k' || value[p.type] > value[m.piece]) return true
+    if (board.attackers(p.square, p.color).length) return false
+    return !board.attackers(m.to, p.color).includes(p.square)
+  })
+}
+
 export function threat(m, board = new Chess(m.after), hits = targets(m, board)) {
-  const [a, b] = hits
+  const a = hits[0]
   if (!a) return
-  if (b && value[b.type] >= 3) return `forks ${description(a)} and ${description(b)}`
-  const pinned = pin(m, board, a)
-  if (pinned) return pinned
+  const [x, y] = real(m, board, hits)
+  if (y && value[y.type] >= 3) return `forks ${description(x)} and ${description(y)}`
+  const behind = !board.isCheck() && pinBehind(board, m.to, a)
+  if (behind) return `pins ${description(a)} to the ${piece[behind.type]}`
   if (a.type !== 'k' && value[a.type] > value[m.piece]) {
     if (trapped(board, a, m.to)) return `traps ${description(a)}`
     return m.captured
@@ -133,7 +129,8 @@ function development(m, board, hits) {
   )
     return
   const start = `develops the ${piece[m.piece]}`
-  if (hits.length) return `${start} and attacks ${description(hits[0])}`
+  const [target] = real(m, board, hits)
+  if (target) return `${start} and attacks ${description(target)}`
   const squares = center.filter((s) => board.attackers(s, m.color).includes(m.to))
   if (squares.length) return `${start} and covers ${squares.join(' and ')}`
   return `${start} off the back rank`
@@ -168,7 +165,8 @@ function quiet(m, board, hits) {
     const next = Number(m.to[1]) + (m.color === 'w' ? 1 : -1)
     return `gains space in the center and covers ${m.to[0] === 'd' ? 'e' : 'd'}${next}`
   }
-  if (hits.length) return `attacks ${description(hits[0])}`
+  const [target] = real(m, board, hits)
+  if (target) return `attacks ${description(target)}`
   if (
     m.piece === 'r' &&
     m.from[0] !== m.to[0] &&
@@ -192,7 +190,8 @@ function block(m) {
 function capture(m, board, previous, hits) {
   const back = recaptures(previous, m)
   const action = `${back ? 'recaptures' : 'takes'} the ${piece[m.captured]}`
-  if (!board.isCheck() && hits.length) return `${action} and attacks ${description(hits[0])}`
+  const [target] = real(m, board, hits)
+  if (!board.isCheck() && target) return `${action} and attacks ${description(target)}`
   if (m.piece === 'p' && !board.isCheck()) {
     const behind = board
       .attackers(m.from, m.color)
@@ -226,5 +225,6 @@ export function idea(m, previous) {
     const plan = pawnPlan(m, board)
     if (plan) return plan
   }
+  if (m.piece === 'k' && new Chess(m.before).isCheck()) return 'steps out of check'
   return block(m) || battery(m, board, hits) || development(m, board, hits) || quiet(m, board, hits)
 }

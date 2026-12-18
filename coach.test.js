@@ -48,7 +48,7 @@ test('errors explain the consequence in one sentence and leave alternatives to t
 test('a missed immediate mate explains the lost opportunity', () => {
   const [, , , move] = moves('1. f3 e5 2. g4 Nc6')
   const mate = new Chess(move.before).move('Qh4#')
-  assert.match(coach({ move, top: [mate] }), /Black missed an immediate checkmate\.$/)
+  assert.match(coach({ move, top: [mate] }), /Black missed an immediate checkmate with Qh4#\.$/)
 })
 
 test('the Opera Game finish explains a forced queen sacrifice and the mating rook’s protection', () => {
@@ -78,7 +78,7 @@ test('a knight fork matters more than the pawn taken along the way', () => {
   const miss = new Chess(move.after).move('c4')
   const winning = [...after, board.move('Qg4'), board.move('Nxb1')]
   const opportunity = coach({ move: miss, top: winning, label: 'Miss' })
-  assert.match(opportunity, /misses a chance to fork the queen on e2 and the rook on b1\.$/)
+  assert.match(opportunity, /misses Nxc3, which forks the queen on e2 and the rook on b1\.$/)
 })
 
 test('a bishop with an equal exchange available is not trapped', () => {
@@ -105,4 +105,31 @@ test('a queen recapture can lead to a queen trade, not the loss of a queen for a
   const tip = coach({ move, after, label: 'Best' })
   assert.match(tip, /takes the bishop.*trade of queens\.$/)
   assert.doesNotMatch(tip, /queen for a bishop/)
+})
+import { tacticalArrows } from './public/tacticalArrows.js'
+
+test('pin arrows run through the pinned piece in either direction of play', () => {
+  const bishop = moves('1. e4 e5 2. d4 Nc6 3. Nc3 Bb4').at(-1)
+  const knight = new Chess('4k3/4q3/5n2/3p4/3P4/2PB1N2/2P5/4K3 w - - 0 1').move('Ne5')
+  const arrows = (m) => tacticalArrows(new Chess(m.after), m)
+  assert.deepEqual(arrows(bishop), [{ from: 'b4', to: 'e1', highlights: ['c3'] }])
+  assert.deepEqual(arrows(knight), [{ from: 'e7', to: 'e1', highlights: ['e5'] }])
+  const blocked = moves('1. e4 e5 2. Nf3 Nc6 3. Nc3 Bb4').at(-1)
+  assert.deepEqual(arrows(blocked), [{ from: 'b4', to: 'c3', highlights: ['c3'] }])
+})
+
+test('a checking capture shows the legal pawn recapture and doubled pawns', () => {
+  const board = new Chess('4k3/8/5n2/3p4/1b1P4/2NB1N2/1PP5/4K3 b - - 0 1')
+  const move = board.move('Bxc3+')
+  assert.deepEqual(tacticalArrows(board, move), [
+    { from: 'b2', to: 'c3', highlights: ['c3', 'c2'] },
+  ])
+})
+
+test('show both fork targets, and leave quiet moves clear', () => {
+  const board = new Chess('r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1')
+  const move = board.move('Nc7+')
+  assert.deepEqual(tacticalArrows(board, move).map((a) => a.to), ['e8', 'a8'])
+  const start = new Chess()
+  assert.deepEqual(tacticalArrows(start, start.move('e4')), [])
 })

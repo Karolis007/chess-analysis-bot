@@ -23,7 +23,25 @@ export function targets(m, board) {
     .sort((a, b) => value[b.type] - value[a.type])
 }
 
-function capturesAt(board, square) {
+// The caller supplies an attacked piece. Only removing that piece may open the ray.
+export function pinBehind(board, from, target) {
+  const attacker = board.get(from)
+  if (!'brq'.includes(attacker.type) || target.type === 'k') return
+  const clear = new Chess(board.fen())
+  clear.remove(target.square)
+  for (const type of ['k', 'q']) {
+    if (value[type] <= value[target.type]) continue
+    const behind = board.findPiece({ color: target.color, type })
+    const square = behind.find(
+      (s) =>
+        !board.attackers(s, attacker.color).includes(from) &&
+        clear.attackers(s, attacker.color).includes(from),
+    )
+    if (square) return { square, type }
+  }
+}
+
+export function capturesAt(board, square) {
   return board
     .attackers(square, board.turn())
     .flatMap((from) => board.moves({ square: from, verbose: true }).filter((m) => m.to === square))
