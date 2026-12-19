@@ -528,3 +528,12 @@ footer {
     animation: none !important;
   }
 }
+
+#refresh.spinning svg {
+  animation: refresh-spin 0.9s linear infinite;
+}
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

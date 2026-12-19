@@ -9,7 +9,8 @@ let all = [],
   limit = 60,
   outcome = 'All results',
   speed = 'All speeds',
-  loading = false
+  loading = false,
+  loadedUser = ''
 function page(archive) {
   pause()
   $('studio').hidden = archive
@@ -76,6 +77,7 @@ async function load() {
   $('status').textContent = 'Finding public games…'
   try {
     const user = normalize($('username').value)
+    loadedUser = user
     const archive = await months(user, signal)
     for (const month of archive) {
       const items = await games(user, month, signal)
@@ -100,6 +102,92 @@ async function load() {
     if (!signal.aborted) loading = false
   }
 }
+// Refresh only asks Chess.com for months since the newest loaded game and adds the
+// games it has not seen, so the list stays put and new rows slide in on top.
+async function refresh() {
+  let user
+  try {
+    user = normalize($('username').value)
+  } catch {
+    return load()
+  }
+  if (loading || user !== loadedUser || !all.length) return load()
+  controller?.abort()
+  controller = new AbortController()
+  const { signal } = controller
+  const knob = $('refresh')
+  loading = true
+  knob.disabled = true
+  knob.classList.add('spinning')
+  $('status').textContent = 'Checking for new games…'
+  try {
+    const newest = Math.max(...all.map((g) => g.end_time))
+    const since = new Date(newest * 1000).toISOString().slice(0, 7).replace('-', '/')
+    const recent = (await months(user, signal)).filter((m) => m >= since)
+    const seen = new Set(all.map((g) => g.url))
+    const fresh = []
+    for (const month of recent) {
+      const items = await games(user, month, signal)
+      if (signal.aborted) return
+      fresh.push(...items.filter((g) => !seen.has(g.url)))
+    }
+    fresh.sort((a, b) => b.end_time - a.end_time)
+    if (fresh.length) {
+      all = [...fresh, ...all]
+      prepend(fresh)
+    }
+    $('status').textContent =
+      user +
+      ' · ' +
+      all.length +
+      ' games · ' +
+      (fresh.length ? fresh.length + ' new' : 'No new games')
+  } catch (e) {
+    if (!signal.aborted) $('status').textContent = e.message
+  } finally {
+    if (!signal.aborted) loading = false
+    knob.disabled = false
+    knob.classList.remove('spinning')
+  }
+}
+function prepend(fresh) {
+  const list = $('list')
+  const changes = ratingChanges(all)
+  const rows = fresh.filter(matches).map((g) => gameRow(g, changes.get(g), selectGame))
+  if (!rows.length) return
+  list.querySelector(':scope > p')?.remove()
+  list.prepend(...rows)
+  limit += rows.length
+  $('more').hidden = all.filter(matches).length <= limit
+  rows.forEach(slideIn)
+}
+function slideIn(row, i) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const style = getComputedStyle(row)
+  const open = {
+    height: row.offsetHeight + 'px',
+    paddingTop: style.paddingTop,
+    paddingBottom: style.paddingBottom,
+    opacity: 1,
+    transform: 'none',
+  }
+  const timing = { duration: 460, delay: i * 90, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }
+  row.style.overflow = 'hidden'
+  row
+    .animate(
+      [
+        { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0, transform: 'translateY(-60%)' },
+        open,
+      ],
+      timing,
+    )
+    .finished.finally(() => row.style.removeProperty('overflow'))
+  row.animate([{ backgroundColor: 'var(--tint)' }, { backgroundColor: 'transparent' }], {
+    duration: 1800,
+    delay: i * 90 + 300,
+    easing: 'ease-out',
+  })
+}
 filters('results', ['All results', 'Win', 'Draw', 'Loss'], (v) => (outcome = v))
 filters('speeds', ['All speeds', 'Bullet', 'Blitz', 'Rapid', 'Daily'], (v) => (speed = v))
 $('search').oninput = reset
@@ -107,7 +195,7 @@ $('more').onclick = () => {
   limit += 60
   render()
 }
-$('refresh').onclick = load
+$('refresh').onclick = refresh
 $('library').onclick = () => page(true)
 $('review').onclick = () => page(false)
 $('account').onsubmit = (e) => {
