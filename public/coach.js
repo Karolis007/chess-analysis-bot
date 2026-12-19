@@ -75,11 +75,16 @@ function matingAttack(move, evaluation, reply, best, top) {
 }
 
 // What the opponent's reply in the engine line actually wins.
-function consequence(move, [reply, follow]) {
+function consequence(move, after) {
+  const [reply, follow, second, answer] = after
   if (!reply) return
+  const swap = queenTrade(move, after)
+  if (swap) return swap
+  // A capture that is simply taken back is a trade, whatever else it touches.
+  if (recaptures(reply, follow) && value[reply.captured] <= value[follow.captured]) return
   const tactic = reply.promotion ? idea(reply) : threat(reply)
   if (tactic) return `This lets ${side(reply.color)} play ${reply.san}, which ${tactic}.`
-  if (!reply.captured) return
+  if (!reply.captured) return setup(reply, follow, second, answer)
   if (recaptures(move, reply) && value[move.captured] >= value[reply.captured]) return
   if (recaptures(reply, follow)) {
     if (value[reply.captured] <= value[follow.captured]) return
@@ -88,8 +93,59 @@ function consequence(move, [reply, follow]) {
   return `This leaves the ${piece[reply.captured]} on ${capturedSquare(reply)} open to capture with ${reply.san}.`
 }
 
-const standing = (v) =>
-  v >= 300 ? 'a winning advantage' : v >= 100 ? 'a clear advantage' : 'the edge'
+// Trading queens helps the side with more material, so letting it happen while behind is a real cost.
+function queenTrade(move, after) {
+  const i = after.findIndex((m, k) => k < 4 && m.captured === 'q' && m.color !== move.color)
+  const back = after[i + 1]
+  if (i < 0 || !recaptures(after[i], back) || back.captured !== 'q') return
+  const behind = sign(move) * material(move.after) < 0
+  if (!behind) return
+  const line = after
+    .slice(0, i + 1)
+    .map((m) => m.san)
+    .join(', ')
+  return `This lets ${other(move)} force a queen trade (${line}). ${side(move.color)} is behind in material, and with the queens gone ${other(move)} has an easier win.`
+}
+// A quiet reply whose point is a capture on the next move that isn't taken back.
+function setup(reply, follow, second, answer) {
+  if (!second?.captured || follow?.captured || recaptures(second, answer)) return
+  return `This lets ${side(reply.color)} play ${reply.san} and then ${second.san}, winning the ${piece[second.captured]} on ${capturedSquare(second)}.`
+}
+
+// The engine score in plain words. It counts the position, not just the pieces,
+// so it describes how good a side's game is rather than how much material it has.
+export function lead(cp) {
+  const size = Math.abs(cp)
+  const who = cp > 0 ? 'White' : 'Black'
+  if (size < 50) return 'the game is about even'
+  if (size < 130) return `${who} is slightly better`
+  if (size < 250) return `${who} is clearly better`
+  if (size < 500) return `${who} is much better`
+  return `${who} is winning`
+}
+export const number = (line) =>
+  line.mate
+    ? `mate in ${Math.abs(line.mate)}`
+    : Math.abs(line.cp) < 5
+      ? '0.0'
+      : (line.cp > 0 ? '+' : '') + (line.cp / 100).toFixed(1)
+
+const worth = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
+// Material on the board: pawn 1, knight or bishop 3, rook 5, queen 9.
+export function material(fen) {
+  let total = 0
+  for (const c of fen.split(' ')[0]) {
+    const type = c.toLowerCase()
+    if (type in worth) total += (c === type ? -1 : 1) * worth[type]
+  }
+  return total
+}
+export function materialText(fen) {
+  const diff = material(fen)
+  if (!diff) return 'Material is even.'
+  const n = Math.abs(diff)
+  return `${diff > 0 ? 'White' : 'Black'} is up ${n} point${n > 1 ? 's' : ''} of material.`
+}
 
 function missed(top, best) {
   const tactic = threat(top)
@@ -97,36 +153,63 @@ function missed(top, best) {
   if (top.captured)
     return `This misses ${top.san}, winning the ${piece[top.captured]} on ${capturedSquare(top)}.`
   const why = idea(top)
-  const keep = standing(view(top, best))
-  if (why) return `This misses ${top.san}, which ${why} and keeps ${keep}.`
-  return `This misses ${top.san}, which would have kept ${keep}.`
+  if (why) return `This misses ${top.san}, which ${why}.`
+  return `This misses ${top.san}.`
 }
 
 function swing(move, best, evaluation) {
-  if (best?.cp == null || evaluation?.cp == null) return
+  if (best?.cp == null || evaluation?.cp == null) return {}
   const before = view(move, best)
   const now = view(move, evaluation)
-  if (before > 100 && now <= 50) return 'This gives up a clear advantage.'
-  if (before >= -50 && now < -100) return 'This hands the opponent a clear advantage.'
-  if (now < -100) return 'This makes a difficult position harder to defend.'
+  const was = lead(best.cp).replace(' is ', ' was ')
+  const is = lead(evaluation.cp)
+  const change =
+    was.replace(' was ', ' is ') === is
+      ? ''
+      : `Before, ${was} (${number(best)}); now ${is} (${number(evaluation)}).`
+  if (before > 100 && now <= 50)
+    return { change, verdict: `This gives away ${side(move.color)}’s lead.` }
+  if (before >= -50 && now < -100)
+    return { change, verdict: `This hands ${other(move)} the advantage.` }
   if (before > now + 30)
-    return before > 50
-      ? 'This lets part of the advantage slip.'
-      : 'This makes the position a bit worse.'
+    return { change, verdict: `This makes ${side(move.color)}’s position worse.` }
+  return { change }
 }
 
-function better(top, previous) {
+function better(top, previous, line) {
+  const direct = threat(top) || (top.captured && idea(top, previous))
+  if (direct) return `${top.san} was better: it ${direct}.`
+  // Otherwise the point is often the engine line's next move for the same side.
+  const board = new Chess(top.before)
+  const [, answer, point, back] = (line?.pv || []).slice(0, 4).map((uci) => board.move(uci))
+  // A capture that is part of a trade isn't the point of the line.
+  const traded = recaptures(point, back) && value[point.captured] <= value[back.captured]
+  const aim =
+    point &&
+    !traded &&
+    (threat(point) || (point.captured && !recaptures(answer, point) && idea(point)))
+  if (aim) return `${top.san} was better: after ${answer.san}, ${point.san} ${aim}.`
   const why = idea(top, previous)
   return why ? `${top.san} was better: it ${why}.` : `${top.san} was better.`
 }
 
+// The eval bar already shows the score, so the text sticks to the reason.
 function problem({ move, label, best, evaluation, previous }, top, after) {
   if (label === 'Miss' && top) return missed(top, best)
-  const danger = consequence(move, after)
-  if (danger) return danger
-  const verdict = swing(move, best, evaluation) || 'This gives the opponent an easier game.'
-  if (!top || top.lan === move.lan) return verdict
-  return `${verdict} ${better(top, previous)}`
+  const danger = consequence(move, after) || deeper(move, after)
+  const { verdict } = swing(move, best, evaluation)
+  const why = danger || verdict || 'This gives the opponent an easier game.'
+  const alternative = top && top.lan !== move.lan ? better(top, previous, best) : ''
+  return [why, alternative].filter(Boolean).join(' ')
+}
+
+// Look one exchange past the reply in the engine line for the opponent's real threat.
+function deeper(move, [reply, follow, m, answer]) {
+  if (!m || !reply?.captured || !recaptures(reply, follow)) return
+  if (recaptures(m, answer) && value[m.captured] <= value[answer.captured]) return
+  const tactic = threat(m)
+  if (tactic)
+    return `This lets ${other(move)} play ${reply.san} ${follow.san}, then ${m.san} ${tactic}.`
 }
 
 function trade(move, previous, [reply, follow], label) {

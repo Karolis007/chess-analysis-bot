@@ -42,18 +42,53 @@ export function real(m, board, hits) {
   })
 }
 
+// A pinned pawn only matters when the pin stops it from taking the pinning
+// piece and nothing else can take it instead.
+function pinMatters(board, from, target) {
+  if (target.type !== 'p') return true
+  const takers = board.attackers(from, target.color)
+  return takers.includes(target.square) && takers.length === 1
+}
+
 export function threat(m, board = new Chess(m.after), hits = targets(m, board)) {
   const a = hits[0]
   if (!a) return
   const [x, y] = real(m, board, hits)
   if (y && value[y.type] >= 3) return `forks ${description(x)} and ${description(y)}`
   const behind = !board.isCheck() && pinBehind(board, m.to, a)
-  if (behind) return `pins ${description(a)} to the ${piece[behind.type]}`
+  if (behind && pinMatters(board, m.to, a))
+    return `pins ${description(a)} to the ${piece[behind.type]}`
   if (a.type !== 'k' && value[a.type] > value[m.piece]) {
     if (trapped(board, a, m.to)) return `traps ${description(a)}`
-    return m.captured
+    const action = m.captured
       ? `takes the ${piece[m.captured]} and attacks ${description(a)}`
       : `attacks ${description(a)} with a ${piece[m.piece]}`
+    return action + pinnedGuard(board, a)
+  }
+}
+
+// A piece that is pinned can't really defend: say so when it is the target's only guard.
+function pinnedGuard(board, target) {
+  const guards = board.attackers(target.square, target.color)
+  if (guards.length !== 1) return ''
+  const pin = pinned(board, guards[0])
+  if (!pin) return ''
+  const guard = board.get(guards[0])
+  return `, and its only defender, the ${piece[guard.type]} on ${guards[0]}, is pinned to the ${piece[pin.type]} by the ${piece[board.get(pin.by).type]} on ${pin.by}`
+}
+
+export function pinned(board, square) {
+  const own = board.get(square)
+  const enemy = own.color === 'w' ? 'b' : 'w'
+  const clear = new Chess(board.fen())
+  clear.remove(square)
+  for (const type of ['k', 'q']) {
+    if (value[type] <= value[own.type]) continue
+    for (const spot of board.findPiece({ type, color: own.color })) {
+      const was = board.attackers(spot, enemy)
+      const by = clear.attackers(spot, enemy).find((s) => !was.includes(s))
+      if (by) return { type, by }
+    }
   }
 }
 

@@ -34,14 +34,12 @@ test('forks require real capture threats and pins identify the king', () => {
   assert.match(coach({ move: pin }), /pins the knight on c3 to the king/)
 })
 
-test('errors explain the consequence in one sentence and leave alternatives to the board', () => {
+test('errors explain the consequence, then name the better move and its idea', () => {
   const [, , move, reply] = moves('1. e4 e5 2. Qg4 Nf6')
   const best = new Chess(move.before).move('Nf3')
   const options = { move, top: [best], after: [reply] }
   const tip = coach({ ...options, label: 'Mistake' })
-  assert.match(tip, /Nf6.*queen on g4/)
-  assert.doesNotMatch(tip, /Nf3|instead/i)
-  assert.equal(tip.split('.').length, 2)
+  assert.match(tip, /Nf6.*queen on g4.*Nf3 was better: it develops the knight/)
   assert.doesNotMatch(coach({ ...options, label: 'Excellent' }), /Instead|better move/)
 })
 
@@ -74,7 +72,7 @@ test('a knight fork matters more than the pawn taken along the way', () => {
   const top = [new Chess(move.before).move('Qd3')]
   const after = [board.move('Nxc3')]
   const tip = coach({ move, top, after, label: 'Blunder' })
-  assert.match(tip, /Nxc3.*forks the queen on e2 and the rook on b1\.$/)
+  assert.match(tip, /Nxc3.*forks the queen on e2 and the rook on b1\. Qd3 was better/)
   const miss = new Chess(move.after).move('c4')
   const winning = [...after, board.move('Qg4'), board.move('Nxb1')]
   const opportunity = coach({ move: miss, top: winning, label: 'Miss' })
@@ -132,4 +130,37 @@ test('show both fork targets, and leave quiet moves clear', () => {
   assert.deepEqual(tacticalArrows(board, move).map((a) => a.to), ['e8', 'a8'])
   const start = new Chess()
   assert.deepEqual(tacticalArrows(start, start.move('e4')), [])
+})
+
+test('a pawn pin that a rook recapture makes harmless is not the reason a move is bad', () => {
+  const start = 'r2q1rk1/ppp2ppp/b1np1n2/2b1p3/P3P3/2NP1NPP/1PP2PB1/R1BQR1K1 w - - 1 11'
+  const move = new Chess(start).move('Be3')
+  const board = new Chess(move.after)
+  const after = [board.move('Bxe3'), board.move('Rxe3')]
+  const top = [new Chess(start).move('Nd5')]
+  const best = { cp: 336, pv: ['c3d5', 'f6d5', 'e4d5'] }
+  const tip = coach({ move, top, after, best, evaluation: { cp: 19 }, label: 'Mistake' })
+  assert.doesNotMatch(tip, /pins/)
+  assert.match(tip, /Nd5 was better: after Nxd5, exd5 .*knight on c6/)
+})
+
+test('a move that lets the side ahead in material force a queen trade says so', () => {
+  const start = 'r4rk1/p1pq2pp/3b2p1/8/3P4/1P2P1P1/P1P3QP/R1B1R1K1 b - - 0 18'
+  const move = new Chess(start).move('c5')
+  const board = new Chess(move.after)
+  const after = ['Qd5+', 'Qf7', 'Qxf7+', 'Rxf7'].map((san) => board.move(san))
+  const tip = coach({ move, after, label: 'Blunder', best: { cp: 209 }, evaluation: { cp: 611 } })
+  assert.match(tip, /force a queen trade \(Qd5\+, Qf7, Qxf7\+\)\. Black is behind in material/)
+  assert.doesNotMatch(tip, /\+6|winning \(/)
+  assert.doesNotMatch(tip, /rook/)
+})
+
+test('a rook defended only by a pinned bishop is the reason, even after a pawn trade', () => {
+  const start = '2rqr1k1/6pp/3b2p1/p1p5/P2P3P/1P2PRP1/1BP3Q1/3R2K1 b - - 0 25'
+  const move = new Chess(start).move('g5')
+  const board = new Chess(move.after)
+  const after = ['dxc5', 'Rxc5', 'Ba3', 'Qb6'].map((san) => board.move(san))
+  const tip = coach({ move, after, label: 'Blunder', best: { cp: 129 }, evaluation: { cp: 514 } })
+  assert.match(tip, /dxc5 Rxc5, then Ba3 attacks the rook on c5/)
+  assert.match(tip, /bishop on d6, is pinned to the queen by the rook on d1/)
 })
