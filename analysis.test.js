@@ -108,13 +108,14 @@ test("equivalent mates count even outside MultiPV, but a slower mate is distinct
   assert.ok(results[0].some((l) => l.pv[0] === move.lan && l.mate === -2));
 });
 
-test("an avoidable short mate is highlighted without inflating expected loss", () => {
+test("an avoidable short mate is highlighted, costing only the evaluation left to lose", () => {
   const move = { color: "w", lan: "b1a3", san: "Na3" };
   const lines = [line("b1c3", -1800), line("b1a3", -1900)];
   const after = { cp: -99998, mate: -2 };
   const grade = evaluate(move, lines, after);
   assert.equal(grade.label, "Mistake");
-  assert.ok(grade.accuracy > 95);
+  // Mates count as 20 pawns for accuracy, so going from -18 to mate costs 2 pawns.
+  assert.ok(grade.accuracy > 60 && grade.accuracy < 90);
   assert.equal(evaluate(move, [lines[1]], after).label, "Best");
   assert.equal(evaluate(move, [line("b1c3", 0)], after).label, "Blunder");
 });
@@ -193,6 +194,19 @@ test("throwing away a lot of evaluation in a decided position is still a Mistake
     evaluate(quiet, small, { cp: -769 }, { rating: 565 }).label,
     "Mistake",
   );
+});
+
+// Checked against chess.com accuracy on 19 games: without this, Tempo scored
+// sloppy moves in won or lost games near 100 and ran about 4 points high.
+test("giving away evaluation in a decided game costs accuracy, not the grade", () => {
+  const move = { color: "w", lan: "a2a3", san: "a3" };
+  const lines = [line("d1d8", 900), line("a2a3", 800)];
+  const grade = evaluate(move, lines, { cp: 800 }, { rating: 600 });
+  assert.ok(!["Mistake", "Blunder"].includes(grade.label));
+  assert.ok(grade.accuracy < 90);
+  // Near equality the same 100 centipawns still costs more, through win chance.
+  const even = evaluate(move, [line("d1d8", 50), line("a2a3", -50)], { cp: -50 });
+  assert.ok(even.accuracy < grade.accuracy);
 });
 
 test("book moves are counted but left out of accuracy", () => {

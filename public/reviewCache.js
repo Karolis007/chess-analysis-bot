@@ -65,7 +65,8 @@ export function saveReview(key, data) {
 // Accuracy per finished review, keyed by game URL, for the games list.
 // v2: earlier entries held chess.com's archived scores rather than Tempo's own.
 // v3: accuracy now leaves out book moves and uses the neutral win-chance curve.
-const ACCURACY_KEY = 'tempo.accuracy.v3'
+// v4: moves in decided games are also charged for the evaluation they give away.
+const ACCURACY_KEY = 'tempo.accuracy.v4'
 function accuracyStore() {
   try {
     return JSON.parse(localStorage.getItem(ACCURACY_KEY)) || {}

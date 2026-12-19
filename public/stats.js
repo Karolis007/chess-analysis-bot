@@ -57,6 +57,15 @@ export function evaluate(move, lines, after, features = {}) {
     best.mate == null &&
     decided &&
     capped(best.cp) - capped(playedLine.cp) >= 150;
+  // Accuracy only: once the game is decided, charge 3.5% of a point for every
+  // pawn of evaluation given away (capped at ±20, so mates count as 20).
+  // Without this, sloppy moves in won or lost games scored almost 100.
+  const material = (cp) => sign * Math.max(-2000, Math.min(2000, cp));
+  if (decided && !optimal)
+    scoreLoss = Math.max(
+      scoreLoss,
+      (0.035 * Math.max(0, material(best.cp) - material(playedLine.cp))) / 100,
+    );
   if (missedMate) scoreLoss = Math.max(scoreLoss, 0.2);
   else if (thrown) scoreLoss = Math.max(scoreLoss, 0.1);
   // Don't praise walking into a short mate, even when the position was
