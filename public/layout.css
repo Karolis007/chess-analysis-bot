@@ -124,6 +124,51 @@
   margin-left: var(--gutter);
   height: 52px;
 }
+.playerDetails {
+  min-width: 0;
+}
+.playerName,
+.captures {
+  display: flex;
+  align-items: center;
+}
+.playerName {
+  gap: 9px;
+}
+.captures {
+  height: 20px;
+  margin-left: -2px;
+  user-select: none;
+  pointer-events: none;
+}
+.captures img {
+  width: 21px;
+  height: 21px;
+  min-width: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px var(--bg));
+}
+.captures img[data-piece^='b'] {
+  filter: drop-shadow(0 0 0.65px var(--text)) drop-shadow(0 0 0.5px var(--muted));
+}
+.captures .stacked {
+  margin-left: -11px;
+}
+.playerDetails:has(.captures) .elo {
+  padding-block: 1px;
+}
+@media (max-width: 880px) {
+  .captures {
+    height: 17px;
+  }
+  .captures img {
+    width: 18px;
+    height: 18px;
+  }
+  .playerName {
+    gap: 7px;
+  }
+}
 .player b {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -204,6 +249,113 @@ aside > div {
   margin-top: 10px;
   color: #dae6e2;
   min-height: 46px;
+}
+/* "See moves" walkthrough under Mako's tip. */
+.see-moves {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 7px 13px;
+  border-radius: 8px;
+  border: 1px solid #3e5a53;
+  background: #2a443e;
+  color: #e6f2ee;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.see-moves:hover {
+  background: #33524b;
+}
+.see-moves svg {
+  width: 17px;
+  height: 17px;
+}
+#walk {
+  margin-top: 12px;
+}
+.walk-tabs {
+  display: flex;
+  gap: 6px;
+}
+.walk-tabs button,
+.walk-nav button {
+  border: 1px solid #3e5a53;
+  background: transparent;
+  color: #b9cbc5;
+  border-radius: 7px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.walk-tabs button.on {
+  background: #2a443e;
+  color: #fff;
+  border-color: var(--mint, #7fe0bd);
+}
+#walkSteps {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 190px;
+  overflow-y: auto;
+}
+#walkSteps li {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #8fa39d;
+  cursor: pointer;
+}
+#walkSteps li.done {
+  color: #c4d3ce;
+}
+#walkSteps li.on {
+  background: #2a443e;
+  color: #fff;
+}
+#walkSteps b {
+  font-weight: 700;
+}
+#walkResult {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e6f2ee;
+}
+#walkResult:empty {
+  display: none;
+}
+.walk-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #b9cbc5;
+}
+.walk-nav button {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+}
+.walk-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.walk-nav svg {
+  width: 16px;
+  height: 16px;
+}
+.walk-nav .walk-done {
+  margin-left: auto;
 }
 #lines {
   margin-top: 10px;
@@ -522,11 +674,21 @@ aside > div {
 .peek-board {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
   aspect-ratio: 1;
   border-radius: 6px;
   overflow: hidden;
 }
+/* Every square keeps its size, even on an empty rank. */
+.peek-board > div {
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
 .peek-board img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;

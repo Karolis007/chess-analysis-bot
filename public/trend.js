@@ -1,9 +1,67 @@
 import { $ } from './ui.js'
+import { score } from './engine.js'
 
 const marked = ['Inaccuracy', 'Mistake', 'Miss', 'Blunder', 'Brilliant', 'Great', 'Tricky']
 let frame, progress, target, lastTime, points, colors
+let selected = 0
+
+function hideMarker() {
+  $('trendMarker').hidden = $('trendTip').hidden = true
+}
+
+function selectPosition(index, position, visible = true) {
+  selected = index
+  const canvas = $('trend')
+  const move = position.move
+  const name = move
+    ? move.before.split(' ')[5] + (move.color === 'w' ? '. ' : '... ') + move.san
+    : 'Start'
+  const point = points[index]
+  const value = point?.score ?? '…'
+  canvas.setAttribute('aria-valuenow', index)
+  canvas.setAttribute('aria-valuetext', name + ', ' + value)
+  if (!visible) return
+  const marker = $('trendMarker')
+  const tip = $('trendTip')
+  const x = index / Number(canvas.getAttribute('aria-valuemax'))
+  marker.hidden = tip.hidden = false
+  marker.style.left = x * 100 + '%'
+  marker.classList.toggle('pending', !point)
+  if (point) marker.style.setProperty('--level', (point.y / canvas.height) * 100 + '%')
+  $('trendMove').textContent = name
+  $('trendScore').textContent = value
+  const half = tip.offsetWidth / 2
+  tip.style.left = `clamp(${half}px, ${x * 100}%, 100% - ${half}px)`
+}
+
+function enableNavigation(canvas, positions, pick) {
+  const last = positions.length - 1
+  const atPointer = (event) => {
+    const { left, width } = canvas.getBoundingClientRect()
+    return Math.max(0, Math.min(last, Math.round(((event.clientX - left) / width) * last)))
+  }
+  const show = (index) => selectPosition(index, positions[index])
+  canvas.setAttribute('aria-valuemax', last)
+  selectPosition(selected, positions[selected], !$('trendTip').hidden)
+  canvas.onpointermove = (event) => show(atPointer(event))
+  canvas.onpointerleave = canvas.onblur = hideMarker
+  canvas.onfocus = () => show(selected)
+  canvas.onclick = (event) => pick(event.detail ? atPointer(event) : selected)
+  canvas.onkeydown = (event) => {
+    const keys = { ArrowLeft: selected - 1, ArrowRight: selected + 1, Home: 0, End: last }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      return pick(selected)
+    }
+    if (!Object.hasOwn(keys, event.key)) return
+    event.preventDefault()
+    show(Math.max(0, Math.min(last, keys[event.key])))
+  }
+}
 
 export function resetTrend() {
+  selected = 0
+  hideMarker()
   cancelAnimationFrame(frame)
   frame = 0
   progress = target = lastTime = 0
@@ -11,17 +69,19 @@ export function resetTrend() {
   paint()
 }
 
-export function drawTrend(length, results) {
+export function drawTrend(positions, results, pick) {
   const canvas = $('trend')
   const missing = results.findIndex((lines) => !lines?.[0])
   const count = missing < 0 ? results.length : missing
-  const dx = canvas.width / (length - 1)
+  const dx = canvas.width / (positions.length - 1)
   // A later position can finish first. Reveal only the continuous part of the game.
   points = results.slice(0, count).map(([line], i) => ({
     x: i * dx,
+    score: score(line),
     y: canvas.height * (0.5 - 0.46 * Math.tanh(line.cp / 450)),
     label: $('ply' + i)?.title,
   }))
+  enableNavigation(canvas, positions, pick)
   colors = new Map(
     marked.map((label) => [
       label,

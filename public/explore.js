@@ -1,7 +1,7 @@
 import { continuation, pathTo } from './branches.js'
 import { Chess } from 'chess.js'
 import { Search, score } from './engine.js'
-import { describeLine } from './chesslogic.js'
+import { coach, describeLine } from './chesslogic.js'
 import { moveFeatures, prepare } from './motifs.js'
 import { assessment } from './stats.js'
 import { terminalLine } from './reviewEngine.js'
@@ -82,10 +82,14 @@ export class Variation {
     if (node.lines) return
     const board = new Chess(index ? this.moves[index - 1].after : this.fen)
     this.busy = true
-    this.worker ??= new Search(() => {
-      this.stop()
-      $('grade').textContent = 'Engine unavailable'
-    }, 4, analysisEngine().url)
+    this.worker ??= new Search(
+      () => {
+        this.stop()
+        $('grade').textContent = 'Engine unavailable'
+      },
+      4,
+      analysisEngine().url,
+    )
     const history = this.moves.slice(0, index).map((move) => move.lan)
     const request = {
       count: Math.min(board.moves().length, 4),
@@ -101,14 +105,29 @@ export class Variation {
       else this.search()
     })
   }
+  // Mako explains a tried move the same way as a recorded one.
+  coachTip(ended) {
+    const move = this.moves.at(-1)
+    const before = this.path[this.moves.length - 1].lines || []
+    const line = (fen, l) => (l ? describeLine({ fen }, l).moves : [])
+    return coach({
+      move,
+      label: this.label,
+      previous: this.moves.at(-2) || this.context.previous,
+      terminal: ended ? (this.board.isCheckmate() ? 'checkmate' : null) : null,
+      top: line(move.before, before[0]),
+      best: before[0],
+      evaluation: this.lines[0],
+      after: ended ? [] : line(this.board.fen(), this.lines[0]),
+    })
+  }
   details() {
     const side = this.board.turn() === 'w' ? 'White' : 'Black'
     const ended = this.board.isGameOver()
     $('played').hidden = true
     $('grade').className = this.label || ''
     $('grade').textContent = this.moves.at(-1).san + ' · ' + (this.label || 'Analyzing…')
-    $('tip').textContent = this.moves.map((m) => m.san).join('  ')
-    $('tip').scrollTop = $('tip').scrollHeight
+    $('tip').textContent = this.label ? this.coachTip(ended) : 'Checking possible replies…'
     $('side').textContent = ended
       ? this.board.isCheckmate()
         ? 'Checkmate'

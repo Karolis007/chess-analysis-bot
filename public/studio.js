@@ -4,13 +4,21 @@ import { parse, describeLine, coach, variation } from './chesslogic.js'
 import { boardInput } from './boardInput.js'
 import { score, positionCommand } from './engine.js'
 import { analyzeLive, stopLive } from './liveEngine.js'
-import { onSettings, setupSettings } from './settings.js'
+import { onSettings, setupSettings, topArrowCount, showBestArrow } from './settings.js'
+import { drawEngineArrows } from './boardArrows.js'
 import { rootFor, continuation, showBranch, highlight } from './branches.js'
 import { Variation, meter } from './explore.js'
 import { run, reviewSettings } from './reviewEngine.js'
 import { loadReview, reviewKey, saveReview, saveAccuracy } from './reviewCache.js'
 import { accuracyFor } from './accuracy.js'
-import { gameId, snapshot, saveBaseline, loadBaseline, clearBaseline, renderCompare } from './reanalyze.js'
+import {
+  gameId,
+  snapshot,
+  saveBaseline,
+  loadBaseline,
+  clearBaseline,
+  renderCompare,
+} from './reanalyze.js'
 import { setupSound, playMove, playStart, unlockSound } from './sound.js'
 import { setupAppearance } from './appearance.js'
 import { $, icons, draw, player, playedMove, renderLines, moveList } from './ui.js'
@@ -18,6 +26,7 @@ import { $, icons, draw, player, playedMove, renderLines, moveList } from './ui.
 import { annotate, prepare } from './motifs.js'
 import { assessment, summarize } from './stats.js'
 import { setup, refresh, mark, summaryPlayers } from './summary.js'
+import { offerWalk, closeWalk, stepWalk, walking, walkMoves, setupWalk } from './walkthrough.js'
 
 function analysis(enabled) {
   stopLive()
@@ -66,8 +75,10 @@ $('overview').onclick = () => summary(true)
 setupSound($('sound'))
 setupAppearance()
 setupSettings()
+setupWalk()
 // Analysis settings repaint the top moves at once; review settings apply to the next review.
 onSettings((name) => {
+  if (['topArrows', 'bestArrow'].includes(name) && positions) return trial ? trialArrows() : engineArrows()
   if (!['engine', 'time', 'lines'].includes(name) || $('analysis').hidden) return
   if (trial) return trialDetails()
   if (!$('studio').classList.contains('overview')) show()
@@ -232,8 +243,30 @@ function show() {
           after: positions[ply].count && ply ? variation(positions[ply], results[ply][0]) : [],
         })
       : 'Checking possible replies…'
+  offerSeeMoves(label, move)
   if (!$('analysis').hidden) showCandidates()
   renderBoard()
+}
+// "See moves" walks the engine line after the played move, or the better move's line.
+function offerSeeMoves(label, move) {
+  const now = results[ply]?.[0]
+  const best = results[base()]?.[0]
+  const better =
+    before[0]?.moves[0]?.lan !== move?.lan && best ? variation(positions[base()], best) : []
+  offerWalk({
+    label,
+    now: move && now?.pv ? [move, ...variation(positions[ply], now, 5)] : [],
+    better,
+    nowScore: now,
+    betterScore: best,
+    show: (m) => (m ? walkBoard(m) : renderBoard()),
+  })
+}
+function walkBoard(m) {
+  displayed = new Chess(m.after)
+  draw(displayed, m, flip, {})
+  drawEngineArrows($('board'), [], flip)
+  renderPlayers()
 }
 // Replace the review's stored lines with the analysis settings' live search of this position.
 function liveLines(index) {
@@ -247,6 +280,7 @@ function liveLines(index) {
     if (trial || ply !== index || preview >= 0 || $('analysis').hidden) return
     lines = raw.map((line) => describeLine(pos, line))
     showCandidates()
+    engineArrows()
   })
 }
 function trialDetails() {
@@ -267,9 +301,23 @@ function trialDetails() {
     renderLines(choices, (i) => tryMove(choices[i].moves[0]), -1)
   })
 }
+function capturedPieces() {
+  const taken = { w: [], b: [] }
+  const walk = walkMoves()
+  // Walkthroughs replay or replace the recorded move at this ply.
+  const through = walk ? base() : ply
+  const extra = walk ?? trial?.moves ?? (preview >= 0 ? lines[preview].moves.slice(0, step + 1) : [])
+  function collect(move) {
+    if (move.captured) taken[move.color].push(move.captured)
+  }
+  for (let i = 1; i <= through; i++) collect(positions[i].move)
+  extra.forEach(collect)
+  return taken
+}
 function renderPlayers() {
-  player('north', flip ? game.white : game.black, !flip, flip ? game.black : game.white)
-  player('south', flip ? game.black : game.white, flip, flip ? game.white : game.black)
+  const taken = capturedPieces()
+  player(flip ? 'north' : 'south', game, 'w', taken.w)
+  player(flip ? 'south' : 'north', game, 'b', taken.b)
 }
 const roots = new Map()
 let displayed, trial
@@ -320,6 +368,7 @@ function renderTrial(move, dragged) {
   $('studio').classList.add('practicing')
   $('board').classList.add('trial')
   draw(displayed, trial.moves.at(-1), flip, { dragged, label: trial.label })
+  trialArrows()
   renderPlayers()
   meter(displayed, displayed.isDraw() ? { cp: 0 } : trial.lines[0], flip)
   trialDetails()
@@ -340,6 +389,7 @@ function renderBoard() {
   displayed = new Chess(m?.after || positions[0].fen)
   const label = active ? undefined : assessment(positions, results, ply)?.label
   draw(displayed, m, flip, { label })
+  engineArrows()
   renderPlayers()
   const line = active ? lines[preview].evaluation : results[ply]?.[0]
   meter(displayed, line, flip)
@@ -350,6 +400,31 @@ function renderBoard() {
   if (active)
     $('side').textContent =
       'Preview · ' + m.san + ' · ' + (step + 1) + ' / ' + lines[preview].moves.length
+}
+// Board arrows from the Game Review settings. lan is from+to (+promotion).
+function arrowsFor(top, best) {
+  const arrow = (lan, kind, rank) => ({ from: lan.slice(0, 2), to: lan.slice(2, 4), kind, rank })
+  const arrows = top.slice(0, topArrowCount()).map((lan, i) => arrow(lan, 'top', i + 1))
+  if (best && showBestArrow()) arrows.push(arrow(best, 'best'))
+  return arrows
+}
+// A best-move arrow only when the played move was not the engine's choice, and never for book moves.
+function missedBest(played, choice, label) {
+  return played && choice && choice !== played.lan && label !== 'Book' ? choice : null
+}
+function engineArrows() {
+  if (preview >= 0 || trial) return drawEngineArrows($('board'), [], flip)
+  const move = positions[ply].move
+  const label = assessment(positions, results, ply)?.label
+  const best = missedBest(move, results[base()]?.[0]?.pv?.[0], label)
+  const top = (lines || []).map((line) => line.moves[0]?.lan).filter(Boolean)
+  drawEngineArrows($('board'), arrowsFor(top, ply ? best : null), flip)
+}
+function trialArrows() {
+  const i = trial.moves.length
+  const best = missedBest(trial.moves.at(-1), trial.path[i - 1]?.lines?.[0]?.pv?.[0], trial.label)
+  const top = trial.board.isGameOver() ? [] : trial.lines.map((line) => line.pv?.[0]).filter(Boolean)
+  drawEngineArrows($('board'), arrowsFor(top, best), flip)
 }
 function playCue(move, ended) {
   return playMove(move, game.flip ? 'b' : 'w', ended)
@@ -388,6 +463,7 @@ function advance(delta) {
     return
   }
   input.clear()
+  if (walking()) return stepWalk(delta)
   if (preview < 0) return jump(ply + delta)
   if (step + delta < 0) return jump(ply)
   if (step + delta >= lines[preview].moves.length) return
@@ -430,6 +506,7 @@ $('flip').onclick = () => {
   input.clear()
   flip = !flip
   if (trial) return renderTrial()
+  if (walking()) return stepWalk(0)
   renderBoard()
 }
 document.addEventListener('keydown', (e) => {
@@ -442,5 +519,5 @@ document.addEventListener('keydown', (e) => {
     return
   if (e.key === 'ArrowRight') advance(1)
   if (e.key === 'ArrowLeft') advance(-1)
-  if (e.key === 'Escape') jump(ply)
+  if (e.key === 'Escape') walking() ? closeWalk() : jump(ply)
 })

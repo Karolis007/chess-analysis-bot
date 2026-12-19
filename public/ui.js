@@ -48,15 +48,37 @@ export function playerAvatar(data, black) {
   }
   return avatar
 }
-export function player(id, data, black, other) {
+function captureRow(pieces, color) {
+  const row = el('span', '', 'captures')
+  const names = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' }
+  const labels = []
+  for (const type of Object.keys(names)) {
+    const count = pieces.filter((piece) => piece === type).length
+    if (!count) continue
+    labels.push(count + ' ' + names[type] + (count > 1 ? 's' : ''))
+    for (let i = 0; i < count; i++) {
+      const img = pieceImage(color + type.toUpperCase())
+      if (i) img.classList.add('stacked')
+      row.append(img)
+    }
+  }
+  row.role = 'img'
+  row.ariaLabel = 'Captured ' + labels.join(', ')
+  return row
+}
+export function player(id, game, color, pieces) {
+  const black = color === 'b'
+  const data = black ? game.black : game.white
+  const other = black ? game.white : game.black
   const result = data.result === 'win' ? '1' : other.result === 'win' ? '0' : '½'
-  $(id).replaceChildren(
-    playerAvatar(data, black),
-    el('b', data.username),
-    ...(data.country ? [flag(data.country)] : []),
-    ...(data.rating ? [el('span', data.rating, 'elo')] : []),
-    el('strong', result),
-  )
+  const details = el('div', '', 'playerDetails')
+  const name = el('div', '', 'playerName')
+  name.append(el('b', data.username))
+  if (data.country) name.append(flag(data.country))
+  if (data.rating) name.append(el('span', data.rating, 'elo'))
+  details.append(name)
+  if (pieces.length) details.append(captureRow(pieces, black ? 'w' : 'b'))
+  $(id).replaceChildren(playerAvatar(data, black), details, el('strong', result))
 }
 let previous = {}
 export function draw(board, move, flip, { label, dragged } = {}) {

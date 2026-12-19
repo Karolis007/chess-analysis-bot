@@ -87,7 +87,7 @@ export function refresh(positions, results, game, pick) {
     ),
   )
   $('advanced').replaceChildren(...phases.map((name) => metric(name, players)))
-  drawTrend(positions.length, results)
+  drawTrend(positions, results, pick)
 }
 function scores(game, players, complete) {
   const values = accuracyFor(game, players)

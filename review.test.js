@@ -44,8 +44,10 @@ test('review, mobile navigation and archive', async () => {
     assert.match(await page.evaluate(() => window.engineName), /^id name Stockfish 19\b/)
     assert.equal(await page.locator('#board [data-square=e4] img').count(), 1)
     assert.equal(await page.isVisible('#start'), true)
+    await checkTrendNavigation(page)
     await checkSavedReview(page)
     await checkSummary(page)
+    await checkAnnotations(page)
     await checkPractice(page)
     await checkPlayback(page)
     // Number of Lines defaults to 3 in the analysis settings.
@@ -55,7 +57,9 @@ test('review, mobile navigation and archive', async () => {
     await page.click('#ply30')
     assert.match(await page.innerText('#tip'), /mate in 2/)
     assert.match(await page.innerText('#grade'), /Mistake|Blunder/)
-    assert.doesNotMatch(await page.innerText('#tip'), /Qxd7|instead/i)
+    // Mako names the reply that starts the mate rather than listing alternatives.
+    assert.match(await page.innerText('#tip'), /starting with \S+/)
+    assert.doesNotMatch(await page.innerText('#tip'), /instead/i)
     await page.click('#ply29')
     assert.doesNotMatch(await page.innerText('#grade'), /Blunder/)
     await page.locator('#lines button').nth(1).click()
@@ -74,6 +78,67 @@ test('review, mobile navigation and archive', async () => {
     await browser.close()
   }
 })
+async function checkAnnotations(page) {
+  const square = (name) => page.locator(`#board [data-square="${name}"]`)
+  const arrows = page.locator('#board .annotations path')
+  async function draw(from, to) {
+    const before = await arrows.count()
+    await square(from).hover()
+    await page.mouse.down({ button: 'right' })
+    await square(to).hover()
+    assert.equal(await arrows.count(), before)
+    await page.mouse.up({ button: 'right' })
+  }
+  for (const [from, to] of [['g1', 'f3'], ['c4', 'e3']]) {
+    await draw(from, to)
+    const tip = await arrows.evaluate((path) => {
+      const point = path.getPointAtLength(path.getTotalLength() / 2)
+      const { x, y } = point.matrixTransform(path.getScreenCTM())
+      return document.elementFromPoint(x, y).closest('[data-square]').dataset.square
+    })
+    assert.equal(tip, to)
+    assert.match(await arrows.getAttribute('d'), /H 2\.1 V/)
+    await draw('a2', 'a4')
+    assert.equal(await arrows.count(), 2)
+    await draw(from, to)
+    assert.equal(await arrows.count(), 1)
+    await square('d5').click({ button: 'right' })
+    assert.equal(await page.locator('#board .marked').count(), 1)
+    await square('d5').click()
+    assert.equal(await page.locator('#board .marked, #board .annotations').count(), 0)
+    await page.click('#flip')
+  }
+}
+async function checkTrendNavigation(page) {
+  const chart = page.locator('#trend')
+  const { width } = await chart.boundingBox()
+  const position = { x: (width * 10) / 33, y: 8 }
+  await chart.hover({ position })
+  assert.match(await page.innerText('#trendMove'), /^5\.\.\. /)
+  assert.match(await page.innerText('#trendScore'), /^[+-]?\d+\.\d{2}$/)
+  assert.equal(await page.isVisible('#summary'), true)
+  await chart.click({ position })
+  await page.waitForSelector('#ply10.current')
+  await checkCaptures(page)
+  await page.click('#overview')
+  await chart.hover({ position: { x: width - 1, y: 10 } })
+  assert.equal(await page.innerText('#trendScore'), '1-0')
+  await page.mouse.move(0, 0)
+  assert.equal(await page.isVisible('#trendTip'), false)
+}
+async function checkCaptures(page) {
+  const taken = (id) => page.locator('#' + id + ' .captures img')
+    .evaluateAll((images) => images.map((image) => image.dataset.piece))
+  assert.deepEqual(await taken('north'), ['wP', 'wN'])
+  assert.deepEqual(await taken('south'), ['bP', 'bB'])
+  await page.click('#flip')
+  assert.deepEqual(await taken('north'), ['bP', 'bB'])
+  await page.click('#prev')
+  assert.deepEqual(await taken('south'), ['wN'])
+  await page.click('#flip')
+  await page.click('#first')
+  assert.equal(await page.locator('.captures img').count(), 0)
+}
 async function checkSavedReview(page) {
   const grades = () => page.locator('#moves button').evaluateAll((buttons) => buttons.map((b) => b.title))
   const original = await grades()
@@ -314,7 +379,8 @@ async function checkPractice(page) {
   await page.waitForSelector('#board.trial')
   await page.waitForSelector('#board [data-square=f3] .symbol')
   assert.match(await page.innerText('#grade'), /^Nf3 · (?!Analyzing)/)
-  assert.match(await page.innerText('#tip'), /c5\s+Nf3/)
+  // Mako explains a tried move too, once the engine has graded it.
+  await page.waitForFunction(() => /^Nf3 /.test(document.querySelector('#tip').textContent))
   assert.equal(await page.innerText('.branch .current'), '2. Nf3')
   await page.click('#prev')
   assert.match(await page.innerText('.branch .current'), /c5/)
@@ -366,7 +432,7 @@ test('promotion options and board orientation on a touch screen', async () => {
     await page.tap('[data-square="a7"]')
     await page.tap('[data-square="a8"]')
     await page.tap('#promotions [title="Promote to Knight"]')
-    assert.match(await page.innerText('#tip'), /a8=N/)
+    await page.waitForFunction(() => /a8=N|enough material/.test(document.querySelector('#tip').textContent))
     await page.tap('#prev')
     assert.equal(await page.locator('[data-square="a7"] img').count(), 1)
   } finally {

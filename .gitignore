@@ -3,6 +3,7 @@ node_modules/
 .tools/
 .npm/
 .cache/
+.tmp-share/
 
 # Local settings and credentials
 .env

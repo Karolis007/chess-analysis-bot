@@ -14,12 +14,14 @@ export const strengths = {
   deep: { label: 'Deep (10 sec per move)', ms: 10000 },
   maximum: { label: 'Maximum (30 sec per move)', ms: 30000 },
 }
+export const topArrowCounts = { 0: 'Off', 1: 'Best move', 2: 'Top 2', 3: 'Top 3' }
+export const toggles = { on: 'On', off: 'Off' }
 export const depths = { 12: '12', 15: '15', 18: '18', 20: '20', 22: '22', 25: '25', 30: '30', 0: 'No limit' }
 export const times = { 1: '1 sec', 2: '2 sec', 3: '3 sec', 5: '5 sec', 10: '10 sec', 30: '30 sec', 0: 'Unlimited' }
 export const lineCounts = { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' }
 
-const defaults = { reviewEngine: 'full', strength: 'standard', depth: '20', engine: 'full', time: '3', lines: '3' }
-const choices = { reviewEngine: engines, strength: strengths, depth: depths, engine: engines, time: times, lines: lineCounts }
+const defaults = { reviewEngine: 'full', strength: 'standard', depth: '20', topArrows: '0', bestArrow: 'on', engine: 'full', time: '3', lines: '3' }
+const choices = { reviewEngine: engines, strength: strengths, depth: depths, topArrows: topArrowCounts, bestArrow: toggles, engine: engines, time: times, lines: lineCounts }
 const key = 'tempo.settings'
 const listeners = new Set()
 
@@ -41,6 +43,8 @@ export function reviewLimit() {
   const ms = strengths[settings.strength].ms
   return 'go ' + (settings.depth !== '0' ? 'depth ' + settings.depth + ' ' : '') + 'movetime ' + ms
 }
+export const topArrowCount = () => Number(settings.topArrows)
+export const showBestArrow = () => settings.bestArrow === 'on'
 export const analysisEngine = () => engines[settings.engine]
 // Milliseconds per position, or 0 for an unlimited search.
 export const analysisTime = () => Number(settings.time) * 1000

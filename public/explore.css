@@ -8,19 +8,6 @@
 #studio:not(.overview) #board [data-side] img {
   cursor: grab;
 }
-/* Practice lightens whichever board theme is chosen. */
-#board.trial .green {
-  background: var(--sq-texture, none), color-mix(in srgb, var(--sq-dark, #719d92) 72%, #fff);
-}
-#board.trial .ivory {
-  background: var(--sq-texture, none), color-mix(in srgb, var(--sq-light, #e7e7d6) 60%, #fff);
-}
-#board.trial .green.lit {
-  background: var(--sq-texture, none), color-mix(in srgb, var(--sq-dark-lit, #bfc863) 72%, #fff);
-}
-#board.trial .ivory.lit {
-  background: var(--sq-texture, none), color-mix(in srgb, var(--sq-light-lit, #eef293) 60%, #fff);
-}
 [data-legal='off'] #board .target:after {
   display: none;
 }
@@ -136,6 +123,7 @@
 #board {
   position: relative;
 }
+#board .annotations,
 #board .tactics {
   position: absolute;
   inset: 0;
@@ -145,6 +133,28 @@
   fill: #ffab00;
   opacity: 0.74;
 }
+#board .engine {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+#board .engine .best {
+  fill: #81b64c;
+  opacity: 0.85;
+}
+#board .engine .top {
+  fill: var(--blue);
+  opacity: 0.8;
+}
+#board .engine .top[data-rank='2'] {
+  opacity: 0.6;
+}
+#board .engine .top[data-rank='3'] {
+  opacity: 0.42;
+}
+#board .marked::before,
 #board .threatened::before {
   content: '';
   position: absolute;
@@ -152,6 +162,9 @@
   border-radius: inherit;
   background: #f54b39a8;
 }
+.overview #board .annotations,
+.overview #board .engine,
+.overview #board .marked::before,
 .overview #board .tactics,
 .overview #board .threatened::before,
 #board:has(.origin) .tactics,
@@ -159,12 +172,15 @@
   display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  #board .tactics, #board .threatened::before {
+  #board .tactics,
+  #board .threatened::before {
     animation: reveal-tactic 160ms 155ms ease-out backwards;
   }
 }
 @keyframes reveal-tactic {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 
 /* Analysis settings modal, laid out like chess.com's label | dropdown rows. */

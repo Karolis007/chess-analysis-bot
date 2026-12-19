@@ -1,5 +1,10 @@
 import { $, button, el } from './ui.js'
 import { pieceSrc } from './appearance.js'
+import { clearAnnotations, toggleAnnotation } from './boardArrows.js'
+
+function tileAt(e) {
+  return document.elementFromPoint(e.clientX, e.clientY)?.closest('#board [data-square]')
+}
 
 function promotion(moves, play) {
   const menu = $('promotions')
@@ -33,6 +38,7 @@ class BoardInput {
   board = $('board')
   constructor(actions) {
     this.actions = actions
+    this.board.oncontextmenu = (e) => e.preventDefault()
     this.board.onpointerdown = (e) => this.start(e)
     this.board.onpointermove = (e) => this.move(e)
     this.board.onpointerup = (e) => this.finish(e)
@@ -42,7 +48,7 @@ class BoardInput {
     }
   }
   busy() {
-    return !!this.selection || !$('promotions').hidden
+    return !!this.drag || !!this.selection || !$('promotions').hidden
   }
   clear() {
     const drag = this.drag
@@ -71,11 +77,18 @@ class BoardInput {
     else if (options.length) this.actions.play(options[0], dragged)
   }
   start(e) {
-    if (e.button !== 0 || this.drag || $('studio').classList.contains('overview')) return
+    if (![0, 2].includes(e.button) || this.drag || $('studio').classList.contains('overview')) return
     const tile = e.target.closest('[data-square]')
     if (!tile) return
     e.preventDefault()
     this.actions.pause()
+    if (e.button === 2) {
+      this.clear()
+      this.drag = { id: e.pointerId, annotationStart: tile }
+      this.board.setPointerCapture(e.pointerId)
+      return
+    }
+    clearAnnotations(this.board)
     if (this.selection && tile.classList.contains('target')) return this.drop(tile)
     if (this.selection?.sq === tile) return this.clear()
     this.select(tile)
@@ -86,6 +99,7 @@ class BoardInput {
   move(e) {
     const { drag, selection } = this
     if (drag?.id !== e.pointerId) return
+    if (drag.annotationStart) return
     if (!drag.ghost) {
       if (Math.hypot(drag.x - e.clientX, drag.y - e.clientY) < 5) return
       drag.ghost = selection.sq.querySelector('img').cloneNode()
@@ -99,10 +113,15 @@ class BoardInput {
   }
   finish(e) {
     if (this.drag?.id !== e.pointerId) return
+    if (this.drag.annotationStart) {
+      toggleAnnotation(this.board, this.drag.annotationStart, tileAt(e))
+      this.drag = null
+      return
+    }
     if (!this.drag.ghost) {
       this.drag = null
       return
     }
-    this.drop(document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-square]'))
+    this.drop(tileAt(e))
   }
 }
