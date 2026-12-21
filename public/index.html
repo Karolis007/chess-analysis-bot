@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="explore.css" />
     <link rel="stylesheet" href="appearance.css" />
     <link rel="stylesheet" href="sidebar.css" />
+    <link rel="stylesheet" href="dashboard.css" />
     <script>
       if (localStorage.getItem('tempo.sidebar') === 'collapsed')
         document.documentElement.classList.add('rail')
@@ -75,6 +76,7 @@
       </div>
     </header>
     <main class="wrap">
+      <dialog id="dashboard" aria-label="Player dashboard"></dialog>
       <section id="archive" hidden>
         <div class="row">
           <h1>Games</h1>

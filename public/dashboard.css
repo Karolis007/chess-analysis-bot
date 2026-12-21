@@ -1,0 +1,84 @@
+.record { position: relative; }
+.record .openRecord {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border-radius: 0;
+}
+.record .openRecord:hover:enabled { background: transparent; }
+.record:has(.openRecord:enabled):hover { background: var(--hover); }
+.record .openRecord:focus-visible { outline-offset: -2px; }
+.record [data-profile] { position: relative; z-index: 1; }
+[data-profile] {
+  cursor: pointer;
+  transition: color .16s, box-shadow .16s;
+}
+[data-profile]:focus-visible {
+  outline: 2px solid var(--mint);
+}
+b[data-profile]:hover { color: var(--mint); text-decoration: underline; }
+:is(.face, .avatar)[data-profile]:hover { box-shadow: inset 0 0 0 2px var(--mint); }
+#dashboard p { margin: 10px 0 16px; }
+#dashboard p { color: var(--muted); line-height: 1.5; }
+#dashboard small {
+  display: block;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+#dashboard .soft {
+  border-radius: 11px;
+  background: var(--hover);
+  min-height: 40px;
+}
+#dashboard .soft:is(:hover, [aria-pressed=true]) {
+  color: var(--mint);
+  background: var(--tint);
+}
+.dashSpeeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#dashboard .dashShell > .row small {
+  color: var(--mint);
+  font-weight: 650;
+  margin-bottom: 6px;
+}
+body:has(#dashboard[open]) { overflow: hidden; }
+#dashboard {
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  width: min(620px, 94vw);
+  max-height: 88dvh;
+  background: var(--panel);
+  color: var(--text);
+  animation: appear .18s ease;
+}
+#dashboard::backdrop { background: #070c10b8; backdrop-filter: blur(5px); }
+.dashShell { padding: 26px; min-height: 100%; }
+.dashShell > .row { align-items: start; }
+.dashShell > .row button { font-size: 20px; line-height: 1; }
+.dashShell h1 { overflow-wrap: anywhere; }
+.dashShell > .row > div { min-width: 0; }
+.dashShell > .soft { margin: 20px auto 0; }
+.dashSpeeds button { text-transform: capitalize; }
+.resultsPanel, .historyPlot { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.historyPlot canvas { width: 100%; height: 90px; cursor: crosshair; display: block; margin-top: 10px; }
+.historyPlot small { margin-top: 8px; }
+.historyPlot b { font-variant-numeric: tabular-nums; text-align: right; }
+.outcomeBar { display: flex; border-radius: 8px; overflow: hidden; height: 10px; margin: 14px 0 8px; }
+.outcomeBar span { background: currentColor; }
+.resultsPanel .Draw { color: var(--muted); }
+.resultsPanel .Loss { color: var(--red); }
+.resultsPanel .row { font-size: 14px; }
+.dashShell > div > h2 { margin: 22px 0 8px; }
+.dashOpening { padding: 9px 0; font-size: 14px; }
+.dashOpening small { flex-shrink: 0; }
+@media (max-width: 670px) {
+  #dashboard { width: 100%; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
+  .dashShell { padding: 18px; }
+  .dashSpeeds { gap: 5px; }
+  .dashSpeeds button { font-size: 13px; padding: 8px 10px; }
+}

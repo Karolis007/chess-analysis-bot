@@ -1,3 +1,4 @@
+import { setupDashboard } from './dashboard.js'
 import { sample, saved, normalize, months, games } from './archive.js'
 import { open, pause } from './studio.js'
 import { $, el, button, icons } from './ui.js'
@@ -72,6 +73,7 @@ async function load() {
   loading = true
   page(true)
   all = []
+  loadedUser = ''
   $('search').value = ''
   for (const id of ['results', 'speeds']) $(id).firstChild.click()
   $('status').textContent = 'Finding public games…'
@@ -205,6 +207,7 @@ $('account').onsubmit = (e) => {
 $('status').textContent = 'Enter your Chess.com username above to load your games.'
 icons()
 setupSidebar()
+setupDashboard(() => ({ user: loadedUser, archive: all, loading }), pause)
 open(sample)
 $('username').value = saved()
 if ($('username').value) load()

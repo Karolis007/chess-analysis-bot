@@ -1,6 +1,6 @@
 import { queuedProfile } from './archive.js'
 import { savedAccuracy } from './reviewCache.js'
-import { el, button, flag } from './ui.js'
+import { el, button, flag, profileTarget } from './ui.js'
 
 const SPEED_ICONS = {
   bullet:
@@ -66,9 +66,9 @@ function avatar(data) {
 function playerLine(data, color, change, estimated) {
   const line = el('span', '', 'who')
   line.append(
-    avatar(data),
+    profileTarget(avatar(data), data.username),
     el('i', '', 'side ' + color),
-    el('b', data.username),
+    profileTarget(el('b', data.username), data.username),
     el('span', data.rating ? '(' + data.rating + ')' : '', 'rating'),
     el('span', '', 'country'),
     delta(change, estimated),
@@ -103,8 +103,10 @@ function accuracyCell(g, supported) {
 
 export function gameRow(g, change, select) {
   const supported = g.rules === 'chess' && !!g.pgn
-  const row = button('', () => select(g), 'record')
-  row.disabled = !supported
+  const row = el('div', '', 'record')
+  const action = button('', () => select(g), 'openRecord')
+  action.ariaLabel = 'Analyze ' + g.white.username + ' vs ' + g.black.username
+  action.disabled = !supported
   const date = new Date(g.end_time * 1000).toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -127,6 +129,7 @@ export function gameRow(g, change, select) {
     resultMark(g.outcome),
     accuracyCell(g, supported),
     el('small', date, 'date'),
+    action,
   )
   watch(row, [g.white.username, g.black.username])
   return row

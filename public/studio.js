@@ -316,8 +316,9 @@ function capturedPieces() {
 }
 function renderPlayers() {
   const taken = capturedPieces()
-  player(flip ? 'north' : 'south', game, 'w', taken.w)
-  player(flip ? 'south' : 'north', game, 'b', taken.b)
+  const clocks = positions[ply].remaining
+  player(flip ? 'north' : 'south', game, 'w', { pieces: taken.w, seconds: clocks?.w })
+  player(flip ? 'south' : 'north', game, 'b', { pieces: taken.b, seconds: clocks?.b })
 }
 const roots = new Map()
 let displayed, trial

@@ -1,6 +1,6 @@
 import { resetTrend, drawTrend } from './trend.js'
 import { accuracyFor, performance } from './accuracy.js'
-import { $, el, symbol, playerAvatar } from './ui.js'
+import { $, el, symbol, playerAvatar, profileTarget } from './ui.js'
 import { grades, phases, summarize, average } from './stats.js'
 
 const badges = new Set(['Brilliant', 'Great', 'Tricky', 'Mistake', 'Miss', 'Blunder'])
@@ -24,11 +24,7 @@ function row(name, values, cls = '') {
 }
 export function summaryPlayers(game) {
   const people = [game.white, game.black]
-  const names = people.map((p, i) => {
-    const name = el('b', p.username)
-    name.title = p.username + (i ? ' (Black)' : ' (White)')
-    return name
-  })
+  const names = people.map(p => profileTarget(el('b', p.username), p.username))
   $('players').replaceChildren(
     row('', names, 'names'),
     row('Players', people.map(playerAvatar), 'portraits'),

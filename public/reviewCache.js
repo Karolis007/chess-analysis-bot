@@ -67,7 +67,7 @@ export function saveReview(key, data) {
 // v3: accuracy now leaves out book moves and uses the neutral win-chance curve.
 // v4: moves in decided games are also charged for the evaluation they give away.
 const ACCURACY_KEY = 'tempo.accuracy.v4'
-function accuracyStore() {
+export function accuracyStore() {
   try {
     return JSON.parse(localStorage.getItem(ACCURACY_KEY)) || {}
   } catch {

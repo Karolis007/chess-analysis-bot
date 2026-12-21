@@ -25,11 +25,11 @@ async function request(path, signal) {
   if (!r.ok) throw Error('Chess.com is unavailable. Try again later.')
   return r.json()
 }
-export async function months(user, signal) {
+export async function months(user, signal, remember = true) {
   const { archives } = await request(user + '/games/archives', signal)
   if (!archives?.length) throw Error('No public games found for this account.')
   try {
-    localStorage.setItem('tempo.name', user)
+    if (remember) localStorage.setItem('tempo.name', user)
   } catch {}
   return archives.map((a) => a.split('/').slice(-2).join('/')).reverse()
 }
