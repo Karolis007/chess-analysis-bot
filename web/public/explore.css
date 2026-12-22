@@ -1,0 +1,350 @@
+.surface {
+  position: relative;
+  width: var(--size);
+}
+#studio:not(.overview) :is(#board, #practiceBoard) {
+  touch-action: none;
+}
+#studio:not(.overview) :is(#board, #practiceBoard) [data-side] img {
+  cursor: grab;
+}
+[data-legal='off'] :is(#board, #practiceBoard) .target:after {
+  display: none;
+}
+:is(#board, #practiceBoard) .origin {
+  box-shadow: inset 0 0 0 4px var(--mint);
+}
+:is(#board, #practiceBoard) .moving img {
+  opacity: 0.28;
+}
+:is(#board, #practiceBoard) .target:after {
+  content: '';
+  position: absolute;
+  width: 25%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #153d3866;
+}
+:is(#board, #practiceBoard) .target[data-side]:after {
+  width: 83%;
+  background: transparent;
+  border: 4px solid #153d3866;
+}
+.dragging {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 6px #10141666);
+}
+:is(#promotions, #practicePromotions) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #10141670;
+  z-index: 2;
+  border-radius: 13px;
+  gap: 5px;
+}
+:is(#promotions, #practicePromotions) button {
+  background: var(--text);
+  color: var(--bg);
+  padding: 4px;
+  min-height: 42px;
+  min-width: 36px;
+}
+:is(#promotions, #practicePromotions) button:hover {
+  background: var(--mint);
+}
+:is(#promotions, #practicePromotions) img {
+  width: clamp(35px, 9vw, 54px);
+}
+.avatar {
+  position: relative;
+  overflow: hidden;
+}
+.portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.practicing #tip {
+  max-height: 75px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+.practicing #lines {
+  color: var(--muted);
+  font-size: 14px;
+}
+.practicing #lines button {
+  color: var(--text);
+}
+#summaryProgress {
+  font-size: 12px;
+  text-align: right;
+}
+
+.branches {
+  border-left: 2px solid var(--line);
+  margin: 3px 0 6px 18px;
+  padding-left: 6px;
+}
+.branch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 0 2px calc(var(--indent) * 16px);
+  animation: appear 0.18s ease-out;
+}
+.branch svg {
+  width: 15px;
+  height: 15px;
+  margin-inline: 4px;
+  color: var(--mint);
+}
+#moves .branch button {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 5px 8px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#moves .branch button:is(:hover, :focus-visible, .current) {
+  background: var(--tint);
+  color: var(--mint);
+}
+
+:is(#board, #practiceBoard) {
+  position: relative;
+}
+:is(#board, #practiceBoard) .annotations,
+:is(#board, #practiceBoard) .tactics {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: #ffab00;
+  opacity: 0.74;
+}
+:is(#board, #practiceBoard) .engine {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+:is(#board, #practiceBoard) .engine .best {
+  fill: #81b64c;
+  opacity: 0.85;
+}
+:is(#board, #practiceBoard) .engine .top {
+  fill: var(--blue);
+  opacity: 0.8;
+}
+:is(#board, #practiceBoard) .engine .top[data-rank='2'] {
+  opacity: 0.6;
+}
+:is(#board, #practiceBoard) .engine .top[data-rank='3'] {
+  opacity: 0.42;
+}
+:is(#board, #practiceBoard) .marked::before,
+:is(#board, #practiceBoard) .threatened::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #f54b39a8;
+}
+.overview :is(#board, #practiceBoard) .annotations,
+.overview :is(#board, #practiceBoard) .engine,
+.overview :is(#board, #practiceBoard) .marked::before,
+.overview :is(#board, #practiceBoard) .tactics,
+.overview :is(#board, #practiceBoard) .threatened::before,
+:is(#board, #practiceBoard):has(.origin) .tactics,
+:is(#board, #practiceBoard):has(.origin) .threatened::before {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(#board, #practiceBoard) .tactics,
+  :is(#board, #practiceBoard) .threatened::before {
+    animation: reveal-tactic 160ms 155ms ease-out backwards;
+  }
+}
+@keyframes reveal-tactic {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Analysis settings modal, laid out like chess.com's label | dropdown rows. */
+#settings {
+  width: min(480px, calc(100vw - 32px));
+  padding: 18px 20px 22px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px #0009;
+}
+#settings::backdrop {
+  background: #0008;
+}
+#settings[open] {
+  animation: appear 0.18s ease-out;
+}
+#settings > .row {
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+#settings h3 {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+#settings {
+  overflow: visible;
+}
+#settings .field {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 14px;
+}
+/* Custom dropdown: the list expands from the field and collapses back into it. */
+.dropdown {
+  position: relative;
+  min-width: 0;
+}
+.dropdown .trigger {
+  width: 100%;
+  height: 38px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  font-weight: 400;
+  text-align: left;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  transition:
+    border-color 0.18s,
+    background 0.18s;
+}
+.dropdown .trigger:hover {
+  border-color: #475457;
+}
+.dropdown .trigger:active:enabled {
+  transform: none;
+}
+.dropdown .trigger:focus-visible,
+.dropdown.open .trigger {
+  outline: none;
+  border-color: var(--mint);
+}
+.dropdown .trigger span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dropdown .trigger svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: none;
+  transition:
+    color 0.2s,
+    transform 0.22s ease;
+}
+.dropdown .trigger:hover svg {
+  transform: none;
+}
+.dropdown.open .trigger svg {
+  color: var(--mint);
+  transform: rotate(180deg);
+}
+.dropdown .options {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  margin: 0;
+  padding: 5px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px #0009;
+  user-select: none;
+  visibility: hidden;
+  opacity: 0;
+  clip-path: inset(0 0 100% 0 round 12px);
+  transition:
+    clip-path 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.18s,
+    visibility 0s 0.22s;
+}
+.dropdown.up .options {
+  top: auto;
+  bottom: calc(100% + 6px);
+  clip-path: inset(100% 0 0 0 round 12px);
+}
+.dropdown.open .options {
+  visibility: visible;
+  opacity: 1;
+  clip-path: inset(0 0 0 0 round 12px);
+  transition:
+    clip-path 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.12s;
+}
+.dropdown .options li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.dropdown .options li.active {
+  background: var(--hover);
+}
+.dropdown .options li[aria-selected='true'] {
+  color: var(--mint);
+}
+.dropdown .options li svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.dropdown .options li[aria-selected='true'] svg {
+  opacity: 1;
+}

@@ -1,0 +1,469 @@
+#training {
+  width: min(100%, 1024px);
+  margin: clamp(18px, 4vh, 52px) auto;
+}
+#trainingHome {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+#trainingHome > * {
+  min-width: 0;
+}
+.train-head {
+  position: relative;
+  z-index: 5;
+}
+.train-head h1 {
+  font-size: 29px;
+}
+#trainingDates {
+  position: relative;
+}
+#trainingDates > button,
+.puzzle-button,
+.open-games {
+  background: var(--panel);
+  font-size: 14px;
+}
+#trainingDates > button {
+  padding: 11px 16px;
+  min-height: 42px;
+}
+.date-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 7px);
+  min-width: 190px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 14px 48px #0006;
+  clip-path: inset(0 0 100% round 16px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 0.2s,
+    opacity 0.2s;
+}
+.open .date-pop {
+  clip-path: inset(-40px -40px -60px round 16px);
+  opacity: 1;
+  pointer-events: auto;
+}
+.date-pop > div {
+  padding: 7px;
+  display: grid;
+  gap: 2px;
+}
+.date-pop > div > button {
+  justify-content: start;
+  font-size: 14px;
+}
+.date-pop .row button {
+  font-size: 22px;
+}
+.date-pop small {
+  text-align: center;
+}
+.date-days {
+  display: grid;
+  grid-template-columns: repeat(7, min(37px, 12vw));
+  align-items: center;
+  gap: 1px;
+  user-select: none;
+  margin-bottom: 7px;
+}
+.date-days small {
+  padding-block: 6px;
+}
+.date-days button {
+  padding: 0;
+  aspect-ratio: 1;
+  font-size: 14px;
+}
+#training .selected {
+  background: var(--tint);
+  color: var(--mint);
+}
+.training-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--panel);
+  padding: 5px;
+  border-radius: 17px;
+  position: relative;
+  isolation: isolate;
+}
+.training-tabs:before {
+  content: '';
+  position: absolute;
+  inset: 5px auto 5px 5px;
+  width: calc((100% - 10px) / 4);
+  background: var(--hover);
+  border-radius: 12px;
+  z-index: -1;
+  transform: translateX(calc(var(--tab, 0) * 100%));
+  transition: transform 0.23s;
+}
+.training-tabs button {
+  font-size: 14px;
+  color: var(--muted);
+  background: transparent !important;
+  min-height: 42px;
+}
+.training-tabs button[aria-pressed='true'],
+.training-tabs button:hover {
+  color: var(--text);
+}
+#trainingStatus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#trainingStatus:empty {
+  display: none;
+}
+#trainingStatus .warning {
+  color: var(--amber);
+}
+.training-meter {
+  flex: 1;
+  min-width: 72px;
+  height: 4px;
+  background: var(--hover);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.training-meter span {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+  transition: width 0.3s;
+}
+#trainingContent {
+  display: grid;
+  gap: 14px;
+}
+.training-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background: linear-gradient(110deg, var(--panel) 15%, var(--tint));
+  border-radius: 26px;
+  padding: clamp(24px, 4vw, 50px);
+  margin-bottom: 12px;
+}
+.training-hero > div:first-child {
+  max-width: 460px;
+}
+.training-hero h2,
+.training-hero h2 svg,
+#lessonPanel h2 {
+  color: var(--mint);
+  font-size: 14px;
+}
+.training-hero h1 {
+  font-size: clamp(26px, 3vw, 38px);
+  letter-spacing: -1px;
+  margin: 14px 0 10px;
+}
+.training-hero p,
+#lessonPanel p,
+.progress-row p {
+  line-height: 1.55;
+  color: var(--muted);
+}
+#training button.accent {
+  padding: 13px 20px;
+  border-radius: 14px;
+}
+.training-hero button {
+  margin-top: 26px;
+}
+.training-welcome small {
+  display: block;
+  margin-top: 16px;
+  overflow-wrap: anywhere;
+}
+.welcome-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+.welcome-actions button {
+  margin-top: 0;
+}
+.lesson-preview {
+  width: clamp(160px, 20vw, 238px);
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  flex: none;
+  overflow: hidden;
+  border-radius: 13px;
+  box-shadow: 0 12px 30px #0003;
+}
+.lesson-preview div {
+  position: relative;
+}
+.lesson-preview img {
+  position: absolute;
+  inset: 4%;
+  height: 92%;
+  width: 92%;
+}
+.lesson-preview small {
+  display: none;
+}
+.skill-list,
+.progress-row {
+  background: var(--panel);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.skill-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+}
+.skill-row + .skill-row {
+  border-top: 1px solid var(--line);
+}
+.skill-main {
+  flex: 1;
+  justify-content: flex-start;
+  padding: 18px 12px;
+  gap: 14px;
+}
+.skill-main .training-label {
+  flex: 1;
+  text-align: left;
+}
+.skill-main svg {
+  flex: none;
+}
+.skill-main span,
+.puzzle-button {
+  color: var(--mint);
+  font-size: 14px;
+}
+.puzzle-button {
+  background: var(--tint);
+  border-radius: 12px;
+}
+.training-label {
+  display: grid;
+  gap: 5px;
+}
+.training-label small,
+.skill-main small {
+  font-weight: 400;
+}
+.progress-row {
+  padding: 22px;
+  display: grid;
+  gap: 12px;
+}
+.progress-row p {
+  font-size: 14px;
+}
+.training-comparison {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1fr;
+  gap: 16px;
+  align-items: center;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.training-comparison > div {
+  display: grid;
+  gap: 6px;
+}
+.training-comparison > small {
+  grid-column: 1/-1;
+}
+.training-comparison .training-meter span {
+  background: var(--amber);
+}
+.open-games {
+  justify-self: start;
+}
+#lesson {
+  --size: min(100vw - var(--rail) - 480px, 100vh - var(--titlebar) - 180px, 590px);
+}
+#lesson > .row {
+  margin-bottom: 16px;
+}
+.lesson-grid {
+  display: grid;
+  grid-template-columns: var(--size) 1fr;
+  align-items: start;
+  gap: clamp(16px, 3vw, 38px);
+}
+#practiceBoard {
+  touch-action: none;
+}
+#practiceBoard [data-side] img {
+  cursor: grab;
+}
+#practiceBoard [data-square]:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: -3px;
+}
+#lessonPanel {
+  display: grid;
+  gap: 16px;
+  border-radius: 22px;
+  background: var(--panel);
+  padding: clamp(20px, 2.4vw, 34px);
+}
+#lessonPanel h1 {
+  overflow-wrap: anywhere;
+}
+.lesson-actions,
+.training-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.lesson-actions {
+  margin-top: 8px;
+  justify-content: space-between;
+}
+.training-line button {
+  background: var(--hover);
+  font-size: 14px;
+}
+@media (max-width: 1100px), (max-height: 560px) {
+  #lesson {
+    --size: min(94vw, calc(100vw - var(--rail) - 425px), 510px);
+  }
+}
+@media (max-width: 1020px) and (min-width: 881px), (max-width: 760px), (max-height: 490px) {
+  #lesson {
+    --size: min(94vw, calc(100vw - var(--rail) - 56px), 500px);
+  }
+  .lesson-grid {
+    grid-template-columns: var(--size);
+    justify-content: center;
+  }
+  #lessonPanel {
+    gap: 11px;
+  }
+}
+@media (max-width: 620px) {
+  .training-comparison {
+    grid-template-columns: 1fr 1fr;
+  }
+  .training-comparison .training-label {
+    grid-column: 1/-1;
+  }
+  .training-hero {
+    padding: 22px;
+    gap: 14px;
+    position: relative;
+  }
+  .lesson-preview {
+    position: absolute;
+    top: 20px;
+    right: 18px;
+    width: 68px;
+    border-radius: 7px;
+  }
+  .training-hero h1,
+  .training-hero h2 {
+    max-width: calc(100% - 68px);
+  }
+  .training-hero p {
+    padding-top: 12px;
+    font-size: 14px;
+  }
+  .training-hero h1 {
+    font-size: 22px;
+  }
+  .training-tabs button {
+    padding: 5px;
+    font-size: 12px;
+  }
+  #trainingHome {
+    gap: 14px;
+  }
+  .skill-main {
+    padding: 15px 4px;
+    gap: 8px;
+  }
+  .skill-main > small {
+    display: none;
+  }
+  .skill-main > svg:first-child {
+    display: none;
+  }
+  .train-head h1 {
+    font-size: 23px;
+  }
+  #trainingDates > button {
+    font-size: 13px;
+    max-width: 52vw;
+    padding: 8px;
+  }
+  #lesson {
+    --size: min(94vw, 460px);
+  }
+  #lessonPanel h1 {
+    font-size: 21px;
+  }
+  #lessonPanel {
+    padding: 18px;
+  }
+  #lesson > .row {
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 480px) {
+  #sidebar nav {
+    width: 100%;
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  #sidebar nav button {
+    width: 33.333%;
+    font-size: 13px;
+  }
+  #sidebar .gear {
+    grid-row: 1;
+  }
+  #sidebar #account {
+    width: 100%;
+  }
+  #sidebar .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .lesson-actions {
+    gap: 4px;
+  }
+  #training button.accent {
+    padding: 11px 14px;
+  }
+}
+@media (max-width: 880px) {
+  nav:before {
+    translate: none;
+    transform: translateX(calc(var(--nav-index, 0) * 100%));
+    transition: transform 0.25s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #training *:before,
+  nav:before {
+    transition: none;
+  }
+}

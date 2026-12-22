@@ -1,0 +1,217 @@
+/* Left sidebar: the old top bar, stacked vertically on wide screens.
+   Below 881px the header falls back to the compact top bar in theme.css. */
+:root {
+  --rail: 0px;
+}
+#collapse,
+.caption,
+#gear span {
+  display: none;
+}
+@media (min-width: 881px) {
+  :root {
+    --rail: 236px;
+  }
+  :root.rail {
+    --rail: 76px;
+  }
+  body {
+    padding-left: var(--rail);
+    transition: padding-left 0.22s ease;
+  }
+  #sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 20;
+    width: var(--rail);
+    background: linear-gradient(180deg, #1d2427, var(--panel) 40%);
+    border: 0;
+    border-right: 1px solid var(--line);
+    transition: width 0.22s ease;
+  }
+  #sidebar .wrap {
+    width: auto;
+    height: 100%;
+    margin: 0;
+    padding: 18px 14px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  /* Brand row with the collapse toggle tucked on the right. */
+  #sidebar .brand {
+    margin: 0 0 18px;
+    padding-left: 4px;
+    gap: 11px;
+    white-space: nowrap;
+  }
+  #sidebar .brand img {
+    flex: none;
+  }
+  #collapse {
+    display: flex;
+    margin-left: auto;
+    padding: 7px;
+  }
+  #collapse svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* Navigation: full-width rows, the highlight slides between them. */
+  #sidebar nav {
+    flex-direction: column;
+    align-items: stretch;
+    background: transparent;
+    padding: 0;
+    gap: 4px;
+  }
+  #sidebar nav:before {
+    inset: 0 0 auto 0;
+    width: auto;
+    height: calc((100% - 8px) / 3);
+    background: var(--hover);
+    box-shadow: inset 3px 0 0 var(--mint);
+    translate: 0 calc(var(--nav-index, 0) * (100% + 4px));
+  }
+  #sidebar nav button {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 13px;
+    padding: 11px 14px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  #sidebar nav button:active:enabled {
+    transform: none;
+  }
+
+  /* Account box. */
+  .caption {
+    display: block;
+    margin: 26px 4px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  #sidebar #account {
+    margin: 0;
+    padding-left: 11px;
+    gap: 8px;
+  }
+  #sidebar #account > svg {
+    flex: none;
+  }
+  #sidebar #account input {
+    flex: 1;
+    width: 0;
+  }
+
+  /* Settings sits at the bottom; its menu opens to the right of it. */
+  #sidebar .gear {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  #gear span {
+    display: inline;
+  }
+  #gear {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 13px;
+    padding: 11px 14px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  #gear:hover:enabled,
+  #gear[aria-expanded='true'] {
+    color: var(--text);
+  }
+  #sidebar #gearMenu {
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: calc(100% + 14px);
+    animation-name: slide;
+  }
+  @keyframes slide {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+  }
+
+  /* Collapsed: an icon rail. Labels fade out, icons stay centred. */
+  #sidebar :is(.brand span, nav span, #gear span, .caption) {
+    transition: opacity 0.15s;
+  }
+  .rail #sidebar :is(.brand span, nav span, #gear span, .caption) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .rail #sidebar .wrap {
+    padding-inline: 12px;
+  }
+  .rail #sidebar .brand {
+    flex-direction: column;
+    gap: 14px;
+    padding: 0;
+  }
+  .rail #sidebar .brand span {
+    display: none;
+  }
+  .rail #collapse {
+    margin: 0;
+  }
+  .rail #collapse svg {
+    transform: scaleX(-1);
+  }
+  .rail #sidebar nav button,
+  .rail #gear {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .rail #sidebar nav span,
+  .rail #gear span {
+    display: none;
+  }
+  .rail #sidebar #account {
+    padding: 5px;
+    justify-content: center;
+    border-color: transparent;
+    background: transparent;
+  }
+  .rail #sidebar #account :is(input, button) {
+    display: none;
+  }
+  .rail #sidebar #account > svg {
+    padding: 12px;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.18s;
+  }
+  .rail #sidebar #account > svg:hover {
+    background: var(--hover);
+    color: var(--mint);
+  }
+  .rail .caption {
+    height: 0;
+    margin-block: 14px 0;
+    overflow: hidden;
+  }
+}
+@media (max-width: 880px) {
+  header #account {
+    margin-left: 0;
+  }
+  header .gear {
+    justify-self: end;
+  }
+}

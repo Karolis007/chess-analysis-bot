@@ -1,0 +1,58 @@
+/* Desktop app only: index.html sets .desktop when Tauri is present (see windowControls.js). */
+.desktop {
+  --titlebar: 36px;
+  overflow: hidden;
+}
+/* The page scrolls below the strip, so its scrollbar never runs beside the window buttons. */
+.desktop body {
+  position: fixed;
+  inset: var(--titlebar) 0 0;
+  overflow: auto;
+}
+.titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 15;
+  height: var(--titlebar);
+  display: flex;
+  justify-content: flex-end;
+  user-select: none;
+}
+.titlebar button {
+  width: 46px;
+  padding: 0;
+  border-radius: 0;
+}
+.titlebar button:active:enabled {
+  transform: none;
+}
+.titlebar button:focus-visible {
+  outline-offset: -2px;
+}
+.titlebar svg {
+  width: 16px;
+  height: 16px;
+}
+.titlebar :is(.lucide-square, .lucide-copy) {
+  width: 14px;
+  height: 14px;
+}
+/* The overlapping squares read as "restore" when the back one sits top right. */
+.titlebar .lucide-copy {
+  rotate: 90deg;
+}
+.titlebar button:not(.restore) .lucide-copy,
+.titlebar .restore .lucide-square {
+  display: none;
+}
+.titlebar .close:hover:enabled {
+  background: var(--red);
+}
+.titlebar .close:hover:enabled svg {
+  color: var(--bg);
+}
+@media (max-width: 880px) {
+  .titlebar {
+    background: var(--panel);
+  }
+}

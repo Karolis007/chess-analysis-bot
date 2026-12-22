@@ -26,3 +26,11 @@ test-results/
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Desktop build output
+/tauri/ui/
+/tauri/src-tauri/target/
+/tauri/src-tauri/gen/
+/tauri/installer/
+/tauri/src-tauri/binaries/
+/Tempo/*.exe

@@ -24,12 +24,46 @@ Install [Node.js](https://nodejs.org/) 22 or newer with npm, then run the follow
 
 ```sh
 git clone https://github.com/Karolis007/chess-analysis-bot.git
-cd chess-analysis-bot
+cd chess-analysis-bot/web
 npm ci
 npm start
 ```
 
-Open [Tempo](http://127.0.0.1:4321/) and leave the server running. On Windows, you can also double-click **Start Tempo.cmd** after installing dependencies.
+Open [Tempo](http://127.0.0.1:4321/) and leave the server running. On Windows, you can also double-click **web/Start Tempo.cmd** after installing dependencies.
+
+## Desktop app (trial)
+
+The project has two versions that share the same screens:
+
+- `web/` runs in a browser through a small local server.
+- `tauri/` packs `web/public` into an installable app with its own window. It needs no server.
+
+Building the desktop app on Windows takes [Rust](https://rustup.rs/) and the Visual Studio C++ build tools. Run `npm ci` in `web`, then:
+
+```sh
+cd tauri
+npm ci
+npm run build
+```
+
+The installer is written to `release/bundle/nsis` in the Cargo target folder. Use `npm run dev` to try changes without installing. Edit the screens in `web/public`; `tauri/ui` is a generated copy.
+
+On Windows the first build downloads the official Stockfish 19 (81 MB) and checks its published hash. The app runs that program instead of the browser build. It's faster, and its copies share one neural network in memory.
+
+The desktop app keeps reviews, training progress and settings in `%LOCALAPPDATA%\com.tempochess.desktop`, so clearing browser data leaves them alone. It does not import anything saved in the browser version.
+
+## Train with Mako
+
+Load your Chess.com username and open **Training**. Choose a date range and select **Begin scan** when you’re ready. Loading games or opening Training leaves the scanner idle. You can try a sample without an account. Sample attempts stay out of your progress.
+
+- **My plan** suggests a lesson based on the cost, frequency and age of your mistakes. The date menu starts at All time. Choose a rolling period or select the first and last days on the calendar. Older games can still supply practice positions.
+- **Weaknesses** shows affected games. Two or more distinct games establish a recurring pattern. A single example is available for practice while Tempo looks for more.
+- **Lessons & puzzles** lets you pick a topic. Try a move, compare lines with Mako, then practice on other games, checked examples and legal variations. Tempo labels repeats as reviews when new examples run out.
+- **Progress** compares first attempts on unfamiliar puzzles with detected chances in games played before and after your first practice. Results are grouped by time control. Games without an identified opportunity are excluded.
+
+Tempo currently looks for 15 specific decisions across tactics, opening play, middlegame strategy, positional play, defense, endgames and converting advantages. These are estimates based on selected Stockfish lines. Some mistakes have no confident explanation and will not appear. Large histories take time. You can start practicing while results are partial.
+
+Once started, the scan runs in the background while Tempo is open. Closing Tempo stops it. Completed games, attempts and date preferences are stored by username in this browser profile. Select **Resume scan** to check remaining games after reopening. A suspended tab can pause scanning. Clearing site data removes local progress. If the archive is incomplete, use **Games → Refresh**. Use **Retry failed games** for an interrupted engine search.
 
 ## Review a game
 
@@ -42,7 +76,7 @@ Positive scores favor White. Negative scores favor Black. **M** indicates forced
 
 The gear in the top right opens a menu with a **Sound** switch and a **Theme** window. Theme lets you pick a piece set and board colors with a live preview, and turn coordinates, last-move highlights, legal-move dots and piece animation on or off. Choices are saved in the browser.
 
-The Sound switch toggles the [Chess.com default sounds](https://www.chess.com/forum/view/general/chessboard-sound-files?page=2) stored in `public/sounds/`. Starting a review plays the start cue. The last recorded move plays its move sound followed by the game-end cue. Check takes priority over promotion, castling, capture and regular moves. Self and opponent follow the selected account even after flipping the board. Going back plays just the move being undone.
+The Sound switch toggles the [Chess.com default sounds](https://www.chess.com/forum/view/general/chessboard-sound-files?page=2) stored in `web/public/sounds/`. Starting a review plays the start cue. The last recorded move plays its move sound followed by the game-end cue. Check takes priority over promotion, castling, capture and regular moves. Self and opponent follow the selected account even after flipping the board. Going back plays just the move being undone.
 
 Gold arrows show tactical ideas from the latest move. A pin points through the highlighted piece to the king or queen behind it. A fork shows both targets. A possible recapture can also highlight pawns that would double. Select a piece to clear the overlay while you move.
 
@@ -56,13 +90,13 @@ In the review, drag a piece or select its starting and destination squares. Lega
 
 **Accuracy** uses each player’s [Chess.com Game Review score](https://support.chess.com/en/articles/8708970-how-is-accuracy-in-analysis-determined) when the public game archive provides it. Tempo shows the first decimal digit and retains the full value for the game rating estimate. Hover over a score to see its source.
 
-When the archive has no score, **Accuracy** uses a local estimate. Tempo adapts the [Lichess accuracy method](https://lichess.org/page/accuracy). It combines a volatility-weighted mean across all scored moves with a harmonic mean that floors individual scores at 5. Phase percentages always use local averages. A dash indicates no sample.
+When the archive has no score, **Accuracy** uses a local estimate. Tempo adapts the [Lichess accuracy method](https://lichess.org/page/accuracy). It combines a volatility-weighted mean across all scored moves with a harmonic mean (85% of the result) that floors individual scores at 20, so one disaster cannot sink a whole game. Phase percentages always use local averages. A dash indicates no sample.
 
 **Move grades** are calculated locally using [Chess.com’s published expected-point bands](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc). Tempo adjusts the Lichess probability curve for the mover’s rating. The adjustment is strongest near equality and tapers off in decisive positions. Unknown ratings use the unadjusted curve. The local model and search depth can produce different grades from Chess.com, even for a game with imported accuracy.
 
-- **Book** matches the opening sequence against the [Lichess opening collection](https://github.com/lichess-org/chess-openings) (CC0). The bundled SAN lines in `public/openings.js` come from the five ECO tables.
+- **Book** matches the opening sequence against the [Lichess opening collection](https://github.com/lichess-org/chess-openings) (CC0). The bundled SAN lines in `web/public/openings.js` come from the five ECO tables.
 - **Brilliant** recognizes a sound piece offer in a competitive position. **Great** rewards a critical best move with a large gap to the next choice.
-- **Tricky** requires a distinct sacrifice or fork where the second-best reply loses at least ten percentage points of expected score. **Miss** flags a lost winning opportunity following an opponent’s error.
+- **Tricky** requires a distinct sacrifice or fork where the second-best reply loses at least ten percentage points of expected score. **Miss** flags a lost winning opportunity following an opponent’s error. If the move also leaves you clearly worse, it is a Mistake or Blunder instead.
 - An avoidable mate in three or fewer moves gets at least a **Mistake** warning even in an already lost position. Local accuracy still reflects the actual change in expected points.
 
 **Game Rating** is a local estimate. It compares a player’s accuracy with a rating-based baseline and the opponent’s accuracy, then factors in the result. The baseline draws on [GM Larry Kaufman’s blitz and rapid study](https://www.chess.com/blog/hissha/accuracy-and-ratings-on-chess-com), with a small adjustment for color. Formats outside blitz use the rapid baseline. Tempo rounds to 50 points and requires known ratings and ten non-book decisions per player, excluding forced moves and routine play in decided positions. This is a rough estimate. [Chess.com’s Game Rating](https://support.chess.com/en/articles/10773754-how-is-game-rating-calculated-in-game-review) uses a separate model.
@@ -74,7 +108,7 @@ When the archive has no score, **Accuracy** uses a local estimate. Tempo adapts 
 | Strategy | Quiet middlegame moves outside the tactical category |
 | Endgame | Positions with six or fewer combined material units, counting queens as four, rooks as two, and bishops and knights as one each |
 
-Tactics can overlap other categories. See [the scoring implementation](public/stats.js) for the exact formula. Player ratings come from the game archive.
+Tactics can overlap other categories. See [the scoring implementation](web/public/stats.js) for the exact formula. Player ratings come from the game archive.
 
 ## Analysis and privacy
 
@@ -86,7 +120,7 @@ The Node server listens on the local loopback interface. It requests public arch
 
 ## Development
 
-With the server running and Google Chrome installed, open a second terminal in the project directory.
+With the server running and Google Chrome installed, open a second terminal in the `web` folder.
 
 ```sh
 npm test
@@ -102,5 +136,5 @@ Tempo is an independent project and is not affiliated with Chess.com. Game recor
 - [chess.js](https://github.com/jhlywa/chess.js) handles legal moves and PGN parsing under BSD-2-Clause.
 - [flag-icons](https://github.com/lipis/flag-icons) provides local country flag SVGs under MIT.
 - [Lucide](https://lucide.dev/license) provides interface icons under ISC and MIT.
-- [Cburnett pieces](https://github.com/lichess-org/lila/tree/master/public/piece/cburnett) by Colin M. L. Burnett, via Lichess, are included unchanged under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
-- The extra piece sets (`public/pieces/set-*.svg`) come unchanged from [Lichess](https://github.com/lichess-org/lila/blob/master/COPYING.md), which lists each author and license. Merida is GPLv2+; Chessnut is Apache 2.0; Fantasy, Celtic and Spatial are MIT; Shapes is CC BY-SA 4.0; Kiwen Suwi, Firi, Papercut and Totoy are CC BY 4.0; 8-Bit (rhosgfx) is CC0; Pirouetti, Pixel and Letters are AGPLv3+; Staunty, California, Cardinal, Maestro, Tatiana and IC Pieces are CC BY-NC-SA 4.0 (non-commercial); Alpha, Leipzig and Companion are free for personal use.
+- [Cburnett pieces](https://github.com/lichess-org/lila/tree/master/public/piece/cburnett) by Colin M. L. Burnett, via Lichess, are included unchanged under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). The desktop icon (`tauri/icon.svg`) is a recolored version of the knight under the same license.
+- The extra piece sets (`web/public/pieces/set-*.svg`) come unchanged from [Lichess](https://github.com/lichess-org/lila/blob/master/COPYING.md), which lists each author and license. Merida is GPLv2+; Chessnut is Apache 2.0; Fantasy, Celtic and Spatial are MIT; Shapes is CC BY-SA 4.0; Kiwen Suwi, Firi, Papercut and Totoy are CC BY 4.0; 8-Bit (rhosgfx) is CC0; Pirouetti, Pixel and Letters are AGPLv3+; Staunty, California, Cardinal, Maestro, Tatiana and IC Pieces are CC BY-NC-SA 4.0 (non-commercial); Alpha, Leipzig and Companion are free for personal use.

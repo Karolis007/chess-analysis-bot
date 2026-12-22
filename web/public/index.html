@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tempo · Chess analysis</title>
+    <link rel="icon" href="/pieces/wN.svg" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="summary.css" />
+    <link rel="stylesheet" href="explore.css" />
+    <link rel="stylesheet" href="appearance.css" />
+    <link rel="stylesheet" href="sidebar.css" />
+    <link rel="stylesheet" href="training.css" />
+    <link rel="stylesheet" href="windowControls.css" />
+    <script>
+      if (localStorage.getItem('tempo.sidebar') === 'collapsed')
+        document.documentElement.classList.add('rail')
+      if (window.__TAURI__) document.documentElement.classList.add('desktop')
+    </script>
+    <script src="/icons.js"></script>
+    <script type="importmap">
+      { "imports": { "chess.js": "/chess.js" } }
+    </script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header id="sidebar">
+      <div class="wrap">
+        <div class="brand">
+          <img src="pieces/bN.svg" alt="" /><span>Tempo</span>
+          <button
+            id="collapse"
+            class="tool"
+            aria-label="Collapse sidebar"
+            aria-pressed="false"
+            title="Collapse sidebar"
+          >
+            <i data-lucide="panel-left-close"></i>
+          </button>
+        </div>
+        <nav>
+          <button id="review" title="Analysis"><i data-lucide="chart-no-axes-combined"></i><span>Analysis</span></button
+          ><button id="library" title="Games"><i data-lucide="layers"></i><span>Games</span></button>
+          <button id="train" title="Training"><i data-lucide="target"></i><span>Training</span></button>
+        </nav>
+        <small class="caption">Chess.com account</small>
+        <form id="account">
+          <i data-lucide="user-round"></i
+          ><input
+            id="username"
+            autocomplete="off"
+            aria-label="Chess.com username"
+            placeholder="Chess.com username"
+          /><button class="accent" title="Load games"><i data-lucide="arrow-right"></i></button>
+        </form>
+        <div class="gear">
+          <button
+            id="gear"
+            class="tool"
+            aria-label="Site settings"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="gearMenu"
+            title="Settings"
+          >
+            <i data-lucide="settings"></i><span>Settings</span>
+          </button>
+          <div id="gearMenu" hidden>
+            <button id="sound" role="switch" aria-pressed="true" title="Mute sounds">
+              <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>Sound<span
+                class="switch"
+              ></span>
+            </button>
+            <button id="openTheme" aria-haspopup="dialog">
+              <i data-lucide="palette"></i>Theme<i data-lucide="chevron-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="training" hidden>
+        <div id="trainingHome">
+          <div class="row train-head">
+            <h1>Training</h1>
+            <div id="trainingDates"></div>
+          </div>
+          <div id="trainingTabs" class="training-tabs"></div>
+          <div id="trainingStatus" role="status"></div>
+          <div id="trainingContent"></div>
+        </div>
+        <div id="lesson" hidden>
+          <div class="row">
+            <button id="lessonBack"><i data-lucide="arrow-left"></i>Training</button>
+            <button id="turnBoard" title="Flip board" aria-label="Flip board"><i data-lucide="arrow-up-down"></i></button>
+          </div>
+          <div class="lesson-grid">
+            <div class="surface">
+              <div id="practiceBoard" role="group" aria-label="Training board"></div>
+              <div id="practicePromotions" hidden></div>
+            </div>
+            <section id="lessonPanel" aria-live="polite"></section>
+          </div>
+        </div>
+      </section>
+      <section id="archive" hidden>
+        <div class="row">
+          <h1>Games</h1>
+          <button id="refresh"><i data-lucide="refresh-cw"></i>Refresh</button>
+        </div>
+        <div class="filters">
+          <label
+            ><i data-lucide="search"></i
+            ><input id="search" placeholder="Opponent or opening" aria-label="Search games"
+          /></label>
+          <div class="chips" id="results"></div>
+          <div class="chips" id="speeds"></div>
+        </div>
+        <p id="status" role="status"></p>
+        <div id="list"></div>
+        <button id="more" hidden>Show more</button>
+      </section>
+      <section id="studio">
+        <div class="stage">
+          <div class="player" id="north"></div>
+          <div class="position">
+            <div id="bar" title="Evaluation from White’s perspective">
+              <div id="white"></div>
+              <strong id="score"></strong>
+            </div>
+            <div class="surface">
+              <div id="board" role="group" aria-label="Chessboard"></div>
+              <div id="promotions" hidden></div>
+            </div>
+          </div>
+          <div class="player" id="south"></div>
+        </div>
+        <aside>
+          <section id="summary">
+            <div class="row">
+              <h2><i data-lucide="activity"></i>Game summary</h2>
+              <small id="summaryProgress" role="status"></small>
+              <button
+                id="reanalyze"
+                class="tool"
+                title="Re-analyze (keeps this review to compare)"
+                aria-label="Re-analyze and compare with this review"
+                hidden
+              >
+                <i data-lucide="refresh-cw"></i>
+              </button>
+              <button
+                id="openAnalysis"
+                class="tool"
+                title="Open analysis board"
+                aria-label="Open analysis board"
+                hidden
+              >
+                <i data-lucide="search"></i>
+              </button>
+            </div>
+            <div class="trendChart">
+              <canvas
+                id="trend"
+                width="900"
+                height="132"
+                role="slider"
+                tabindex="0"
+                aria-valuemin="0"
+                aria-label="Game evaluation from White’s perspective. Press Enter to review the move."
+              ></canvas>
+              <div id="trendMarker" hidden aria-hidden="true"></div>
+              <div id="trendTip" hidden aria-hidden="true">
+                <span id="trendMove"></span>
+                <strong id="trendScore"></strong>
+              </div>
+            </div>
+            <div id="players"></div>
+            <div id="accuracy"></div>
+            <div id="performance"></div>
+            <div id="counts"></div>
+            <div id="compare" hidden></div>
+            <h2><i data-lucide="chart-column"></i>Advanced stats</h2>
+            <div id="advanced"></div>
+          </section>
+          <section id="begin" hidden>
+            <button id="start" class="accent">Start review<i data-lucide="arrow-right"></i></button>
+          </section>
+          <div class="row reviewTools">
+            <button
+              id="overview"
+              class="tool"
+              title="Back to game summary"
+              aria-label="Back to game summary"
+            >
+              <i data-lucide="arrow-left"></i>
+            </button>
+            <button title="Flip board" aria-label="Flip board" id="flip" class="tool">
+              <i data-lucide="arrow-up-down"></i>
+            </button>
+            <button
+              id="toggleAnalysis"
+              class="tool"
+              aria-label="Top moves"
+              aria-controls="analysis"
+              aria-pressed="false"
+              title="Show top moves"
+            >
+              <i data-lucide="search"></i>
+            </button>
+            <button
+              id="openSettings"
+              class="tool"
+              aria-label="Analysis settings"
+              aria-haspopup="dialog"
+              title="Analysis settings"
+            >
+              <i data-lucide="settings"></i>
+            </button>
+          </div>
+          <div class="coach">
+            <div class="row">
+              <h2><i data-lucide="graduation-cap"></i>Mako</h2>
+              <b id="grade" aria-live="polite"></b>
+            </div>
+            <p id="tip" aria-live="polite"></p>
+            <button id="seeMoves" class="see-moves" hidden>
+              <i data-lucide="footprints"></i>See moves
+            </button>
+            <div id="walk" hidden>
+              <div class="walk-tabs">
+                <button id="walkNow">What happens now</button>
+                <button id="walkBetter">Better move</button>
+              </div>
+              <ol id="walkSteps"></ol>
+              <p id="walkResult"></p>
+              <div class="walk-nav">
+                <button id="walkPrev" title="Previous move"><i data-lucide="chevron-left"></i></button>
+                <span id="walkCount"></span>
+                <button id="walkNext" title="Next move"><i data-lucide="chevron-right"></i></button>
+                <button id="walkClose" class="walk-done">Done</button>
+              </div>
+            </div>
+          </div>
+          <div id="analysis" hidden>
+            <!-- Header hidden at user's request; #side stays because studio.js/explore.js write to it -->
+            <div class="row" hidden>
+              <h2><i data-lucide="git-branch"></i>Top moves</h2>
+              <small id="side"></small>
+            </div>
+            <div id="played" hidden></div>
+            <div id="lines"></div>
+          </div>
+          <div class="history">
+            <div class="row">
+              <h2 id="openingTitle"><i data-lucide="list-ordered"></i><span id="opening">Moves</span></h2>
+            </div>
+            <div id="moves"></div>
+            <div class="transport" role="group" aria-label="Move navigation">
+              <button title="First position" id="first"><i data-lucide="chevrons-left"></i></button>
+              <button title="Previous move" id="prev"><i data-lucide="chevron-left"></i></button>
+              <button title="Play" id="play" class="accent"><i data-lucide="play"></i></button>
+              <button title="Next move" id="next"><i data-lucide="chevron-right"></i></button>
+              <button title="Last position" id="last"><i data-lucide="chevrons-right"></i></button>
+            </div>
+          </div>
+        </aside>
+      </section>
+      <dialog id="settings" aria-labelledby="settingsTitle">
+        <div class="row">
+          <h2 id="settingsTitle"><i data-lucide="settings"></i>Settings</h2>
+          <button id="closeSettings" class="tool" aria-label="Close settings" title="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <h3>Game Review</h3>
+        <div class="field"><span id="pick-reviewEngineLabel">Chess Engine</span><div class="dropdown" id="pick-reviewEngine" data-name="reviewEngine"></div></div>
+        <div class="field"><span id="pick-strengthLabel">Speed</span><div class="dropdown" id="pick-strength" data-name="strength"></div></div>
+        <div class="field"><span id="pick-depthLabel">Depth</span><div class="dropdown" id="pick-depth" data-name="depth"></div></div>
+        <div class="field"><span id="pick-topArrowsLabel">Top Move Arrows</span><div class="dropdown" id="pick-topArrows" data-name="topArrows"></div></div>
+        <div class="field"><span id="pick-bestArrowLabel">Best Move Arrow</span><div class="dropdown" id="pick-bestArrow" data-name="bestArrow"></div></div>
+        <h3>Analysis</h3>
+        <div class="field"><span id="pick-engineLabel">Chess Engine</span><div class="dropdown" id="pick-engine" data-name="engine"></div></div>
+        <div class="field"><span id="pick-timeLabel">Maximum Time</span><div class="dropdown" id="pick-time" data-name="time"></div></div>
+        <div class="field"><span id="pick-linesLabel">Number of Lines</span><div class="dropdown" id="pick-lines" data-name="lines"></div></div>
+      </dialog>
+    </main>
+    <dialog id="theme" aria-labelledby="themeTitle">
+      <div class="row">
+        <h2 id="themeTitle"><i data-lucide="palette"></i>Theme</h2>
+        <button id="closeTheme" class="tool" aria-label="Close theme settings" title="Close">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="themeBody">
+        <div class="themeStage">
+          <div id="themePreview" aria-label="Board preview" role="img"></div>
+          <button id="resetTheme" type="button"><i data-lucide="rotate-ccw"></i>Reset to default</button>
+        </div>
+        <div class="themeOptions">
+          <div class="cardWrap">
+          <button id="pieceCard" class="card" type="button" aria-expanded="false" aria-controls="pieceSets">
+            <span class="art" id="pieceArt"></span>
+            <span><small>Pieces</small><b id="pieceName"></b></span>
+            <i data-lucide="chevron-down"></i>
+          </button>
+          <div id="pieceSets" class="picks" role="radiogroup" aria-label="Piece set" hidden></div>
+          </div>
+          <div class="cardWrap">
+          <button id="boardCard" class="card" type="button" aria-expanded="false" aria-controls="boardThemes">
+            <span class="art" id="boardArt"></span>
+            <span><small>Board</small><b id="boardName"></b></span>
+            <i data-lucide="chevron-down"></i>
+          </button>
+          <div id="boardThemes" class="picks" role="radiogroup" aria-label="Board" hidden></div>
+          </div>
+          <h3>Options</h3>
+          <div class="choice"><span>Coordinates</span><div id="coordinateChoice" class="segments"></div></div>
+          <div class="choice"><span>Highlight moves</span><div id="highlightChoice" class="segments"></div></div>
+          <div class="choice"><span>Show legal moves</span><div id="legalChoice" class="segments"></div></div>
+          <div class="choice"><span>Piece animation</span><div id="speedChoice" class="segments"></div></div>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>
