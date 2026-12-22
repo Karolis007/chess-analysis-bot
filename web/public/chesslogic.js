@@ -8,13 +8,13 @@ export function parse(pgn) {
   const moves = game.history({ verbose: true })
   if (!moves.length) throw Error('No moves available.')
   const end = ending(game)
-  const times = moveTimes(pgn, moves.length)
+  const times = moveTimes(game, moves)
   return [null, ...moves].map((move, i) => {
     const fen = move?.after || moves[0].before
     const sign = fen.split(' ')[1] === 'w' ? 1 : -1
     const terminal = i === moves.length ? end : null
     const count = terminal ? 0 : Math.min(3, new Chess(fen).moves().length)
-    return { fen, sign, move, count, terminal, spent: i ? times?.[i - 1] : null }
+    return { fen, sign, move, count, terminal, ...times[i] }
   })
 }
 function ending(game) {

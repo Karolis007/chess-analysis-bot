@@ -4,7 +4,7 @@ import { animateMove } from './boardMotion.js'
 import { gradeIcon } from './gradeIcons.js'
 import { watchLines, peekLines } from './boardPeek.js'
 import { pieceImage } from './appearance.js'
-import { formatTime } from './moveTimes.js'
+import { formatClock, formatTime } from './moveTimes.js'
 
 export function symbol(label) {
   const icon = el('i', '', 'symbol ' + label)
@@ -40,6 +40,14 @@ export function flag(code) {
   img.onerror = () => img.replaceWith(el('span', emoji))
   return img
 }
+export function profileTarget(node, username) {
+  node.dataset.profile = username
+  node.tabIndex = 0
+  node.setAttribute('role', 'button')
+  node.ariaLabel = 'Player dashboard for ' + username
+  node.title = 'View ' + username + '’s dashboard'
+  return node
+}
 export function playerAvatar(data, black) {
   const avatar = el('span', data.username[0].toUpperCase(), 'avatar ' + (black ? 'dark' : ''))
   if (data.avatar) {
@@ -50,7 +58,7 @@ export function playerAvatar(data, black) {
     picture.src = data.avatar
     avatar.append(picture)
   }
-  return avatar
+  return profileTarget(avatar, data.username)
 }
 function captureRow(pieces, color) {
   const row = el('span', '', 'captures')
@@ -70,19 +78,26 @@ function captureRow(pieces, color) {
   row.ariaLabel = 'Captured ' + labels.join(', ')
   return row
 }
-export function player(id, game, color, pieces) {
+export function player(id, game, color, { pieces, seconds }) {
   const black = color === 'b'
   const data = black ? game.black : game.white
   const other = black ? game.white : game.black
   const result = data.result === 'win' ? '1' : other.result === 'win' ? '0' : '½'
   const details = el('div', '', 'playerDetails')
   const name = el('div', '', 'playerName')
-  name.append(el('b', data.username))
+  name.append(profileTarget(el('b', data.username), data.username))
   if (data.country) name.append(flag(data.country))
   if (data.rating) name.append(el('span', data.rating, 'elo'))
   details.append(name)
   if (pieces.length) details.append(captureRow(pieces, black ? 'w' : 'b'))
   $(id).replaceChildren(playerAvatar(data, black), details, el('strong', result))
+  if (seconds != null) {
+    const clock = el('span', formatClock(seconds), 'gameClock ' + color)
+    clock.title = data.username + ' · Time remaining after the selected game move'
+    clock.setAttribute('role', 'timer')
+    clock.ariaLabel = data.username + ' time remaining'
+    $(id).append(clock)
+  }
 }
 let previous = {}
 export function draw(board, move, flip, { label, dragged } = {}) {

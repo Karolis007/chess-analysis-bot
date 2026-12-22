@@ -178,6 +178,23 @@
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
+.gameClock {
+  flex: none;
+  min-width: 4.3em;
+  padding: 4px 8px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: clamp(14px, 2vw, 18px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--text);
+  color: var(--bg);
+}
+.gameClock.b {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
 .avatar {
   display: grid;
   place-items: center;

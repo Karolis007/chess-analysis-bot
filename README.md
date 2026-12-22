@@ -80,6 +80,10 @@ The Sound switch toggles the [Chess.com default sounds](https://www.chess.com/fo
 
 Gold arrows show tactical ideas from the latest move. A pin points through the highlighted piece to the king or queen behind it. A fork shows both targets. A possible recapture can also highlight pawns that would double. Select a piece to clear the overlay while you move.
 
+## Player profiles
+
+**Player dashboard** opens from names and avatars in Games and Analysis. Choose a time control for results, rating history, accuracy and openings. Opponent dashboards initially fetch the latest three available months. Load older games to expand the window. Tempo and Chess.com accuracy use separate samples.
+
 ## Practice a variation
 
 Each move you try gets a grade from Mako and a badge on the piece. Practice uses the review grading rules without opening-book labels and leaves the saved game unchanged.

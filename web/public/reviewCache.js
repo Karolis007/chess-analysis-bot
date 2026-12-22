@@ -68,7 +68,7 @@ export function saveReview(key, data) {
 // v4: moves in decided games are also charged for the evaluation they give away.
 // v5: one disastrous move no longer sinks the whole score, and ordinary errors cost slightly more.
 const ACCURACY_KEY = 'tempo.accuracy.v5'
-function accuracyStore() {
+export function accuracyStore() {
   try {
     return JSON.parse(localStorage.getItem(ACCURACY_KEY)) || {}
   } catch {
