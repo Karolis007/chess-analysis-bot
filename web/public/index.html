@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="training.css" />
     <link rel="stylesheet" href="windowControls.css" />
     <link rel="stylesheet" href="dashboard.css" />
+    <link rel="stylesheet" href="accountDialog.css" />
     <script>
       if (localStorage.getItem('tempo.sidebar') === 'collapsed')
         document.documentElement.classList.add('rail')
@@ -29,23 +30,15 @@
       <div class="wrap">
         <div class="brand">
           <img src="pieces/bN.svg" alt="" /><span>Tempo</span>
-          <button
-            id="collapse"
-            class="tool"
-            aria-label="Collapse sidebar"
-            aria-pressed="false"
-            title="Collapse sidebar"
-          >
-            <i data-lucide="panel-left-close"></i>
-          </button>
         </div>
         <nav>
-          <button id="review" title="Analysis"><i data-lucide="chart-no-axes-combined"></i><span>Analysis</span></button
-          ><button id="library" title="Games"><i data-lucide="layers"></i><span>Games</span></button>
-          <button id="train" title="Training"><i data-lucide="target"></i><span>Training</span></button>
+          <button id="review"><i data-lucide="chart-no-axes-combined"></i><span>Analysis</span></button
+          ><button id="library"><i data-lucide="layers"></i><span>Games</span></button>
+          <button id="train"><i data-lucide="target"></i><span>Training</span></button>
         </nav>
         <small class="caption">Chess.com account</small>
         <form id="account">
+          <button type="button" id="openAccount" aria-label="Chess.com account" aria-haspopup="dialog"></button>
           <i data-lucide="user-round"></i
           ><input
             id="username"
@@ -54,15 +47,16 @@
             placeholder="Chess.com username"
           /><button class="accent" title="Load games"><i data-lucide="arrow-right"></i></button>
         </form>
+        <button id="collapse" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sidebar">
+          <i data-lucide="panel-left-close"></i><i data-lucide="panel-left-open"></i><span>Collapse</span>
+        </button>
         <div class="gear">
           <button
             id="gear"
-            class="tool"
-            aria-label="Site settings"
+            aria-label="Settings"
             aria-haspopup="true"
             aria-expanded="false"
             aria-controls="gearMenu"
-            title="Settings"
           >
             <i data-lucide="settings"></i><span>Settings</span>
           </button>
@@ -287,6 +281,17 @@
         <div class="field"><span id="pick-linesLabel">Number of Lines</span><div class="dropdown" id="pick-lines" data-name="lines"></div></div>
       </dialog>
     </main>
+    <dialog id="accountDialog" aria-labelledby="accountTitle">
+      <form id="accountForm" novalidate>
+        <h2 id="accountTitle"><i data-lucide="user-round"></i>Chess.com account</h2>
+        <label><input id="accountName" autocomplete="off" aria-label="Chess.com username" placeholder="Username" /></label>
+        <div class="row">
+          <button type="button" id="cancelAccount">Cancel</button>
+          <button class="accent">Load games</button>
+        </div>
+        <p id="accountError" role="alert" hidden></p>
+      </form>
+    </dialog>
     <dialog id="theme" aria-labelledby="themeTitle">
       <div class="row">
         <h2 id="themeTitle"><i data-lucide="palette"></i>Theme</h2>

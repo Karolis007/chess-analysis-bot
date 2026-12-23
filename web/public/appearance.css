@@ -6,8 +6,13 @@ header #account {
   position: relative;
   flex: none;
 }
+#gear {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
 #gear svg {
-  transition: transform 0.35s;
+  transition: color 0.2s, transform 0.35s;
 }
 #gear[aria-expanded='true'] {
   background: var(--hover);

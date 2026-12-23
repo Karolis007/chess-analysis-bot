@@ -6,6 +6,7 @@ import { $, el, button, icons, toTop } from './ui.js'
 import { gameRow, ratingChanges } from './gameRow.js'
 import { setupSidebar } from './sidebar.js'
 import { setupWindowControls } from './windowControls.js'
+import { setupAccountDialog } from './accountDialog.js'
 
 let all = [],
   controller,
@@ -222,6 +223,7 @@ $('status').textContent = 'Enter your Chess.com username above to load your game
 setupWindowControls()
 icons()
 setupSidebar()
+setupAccountDialog()
 setupDashboard(() => ({ user: loadedUser, archive: all, loading }), pause)
 open(sample)
 $('username').value = saved()

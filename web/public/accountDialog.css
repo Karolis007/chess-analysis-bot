@@ -1,0 +1,73 @@
+#accountDialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 24px 60px #0009;
+  overflow: visible;
+}
+#accountDialog[open] {
+  animation: appear 0.18s ease-out;
+}
+#accountDialog::backdrop {
+  background: #0009;
+}
+body:has(#accountDialog[open]) {
+  overflow: hidden;
+}
+#accountForm {
+  position: relative;
+  display: grid;
+  align-items: stretch;
+  gap: 20px;
+  width: auto;
+  padding: 24px;
+  border: 0;
+  background: none;
+}
+#accountForm label {
+  height: 46px;
+}
+#accountForm input {
+  flex: 1;
+}
+#accountForm .row button {
+  padding: 11px 18px;
+}
+#accountError {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 10px 16px;
+  font-size: 14px;
+  color: var(--bg);
+  background: var(--red);
+  border-radius: 12px;
+  animation: appear 0.18s ease-out;
+}
+@media (max-width: 600px) {
+  #accountDialog {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  #accountForm {
+    height: 100%;
+    grid-template-rows: auto 1fr auto;
+  }
+  #accountForm .row button {
+    flex: 1;
+  }
+  #accountError {
+    top: 70px;
+    bottom: auto;
+  }
+}

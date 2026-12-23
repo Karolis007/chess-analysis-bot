@@ -2,6 +2,7 @@ import { $, el, button } from './ui.js'
 import { months, games, normalize, sample } from './archive.js'
 import { accuracyStore } from './reviewCache.js'
 import { playerStats } from './playerStats.js'
+import { closeDialog } from './dialogs.js'
 
 const dialog = $('dashboard')
 export function setupDashboard(current, pause) {
@@ -18,12 +19,7 @@ export function setupDashboard(current, pause) {
   dialog.onclick = e => { if (e.target === dialog) close() }
   dialog.oncancel = e => { e.preventDefault(); close() }
 }
-function close() {
-  const animation = dialog.animate([{opacity:1}, {opacity:0}], {
-    duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 140,
-  })
-  animation.onfinish = () => dialog.close()
-}
+const close = () => closeDialog(dialog)
 function showDashboard(name, current) {
   const shell = el('div', '', 'dashShell')
   const head = el('div', '', 'row')
