@@ -58,7 +58,7 @@ function summary(active) {
     resetPractice()
     renderBoard()
     setup(game)
-    refresh(positions, results, game, openGrade)
+    refresh(positions, results, game, openGrade, $('summaryProgress').hidden)
   } else jump(ply, { silent: true })
   if (window.matchMedia('(max-width:880px)').matches) toTop()
 }
@@ -142,6 +142,7 @@ async function startReview(parsed, fresh = false) {
     },
     error() {
       $('summaryProgress').textContent = 'Analysis failed'
+      $('story').hidden = true
       $('tip').textContent = 'Stockfish stopped. Reload the page to retry.'
     },
   })
@@ -198,7 +199,7 @@ function update(data, index, start, state) {
     if (grade) mark($('ply' + i), positions[i].move, grade)
   }
   if ($('studio').classList.contains('overview')) {
-    refresh(positions, results, game, openGrade)
+    refresh(positions, results, game, openGrade, $('summaryProgress').hidden)
   }
   if (finished) showCompare(rerunning)
   if (finished) rerunning = false

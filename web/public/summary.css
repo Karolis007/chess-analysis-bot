@@ -132,20 +132,41 @@
   background: var(--bg);
   color: var(--text);
 }
+#story {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#story button {
+  display: inline;
+  padding: 0;
+  background: none;
+  color: var(--mint);
+  font: inherit;
+  font-weight: 600;
+}
+#story button:hover,
+#story button:focus-visible {
+  text-decoration: underline;
+}
+#skills {
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
 #counts {
   padding: 9px 0;
   margin-bottom: 12px;
   border-block: 1px solid var(--line);
 }
-#counts b.jump {
+.stat b.jump {
   justify-self: center;
   min-width: 34px;
   padding: 2px 8px;
   cursor: pointer;
   border-radius: 6px;
 }
-#counts b.jump:hover,
-#counts b.jump:focus-visible {
+.stat b.jump:hover,
+.stat b.jump:focus-visible {
   background: color-mix(in srgb, currentColor 16%, transparent);
   outline: none;
 }
@@ -322,6 +343,9 @@ aside > .reviewTools {
 }
 .Miss {
   color: #ff7769;
+}
+.Skill {
+  color: #2d9be0;
 }
 
 #performance { margin-bottom: 14px; }

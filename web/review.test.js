@@ -171,6 +171,8 @@ async function checkSummary(page) {
   assert.equal(await page.isVisible('#summary'), true)
   assert.equal(await page.isVisible('#moves'), false)
   assert.equal(await page.locator('#counts .stat').count(), 11)
+  assert.match(await page.innerText('#story button'), /^\d+\.+\S+$/)
+  assert.match(await page.innerText('#skills'), /^Skills\s+\+?\d+\s+\+?\d+$/)
   assert.equal(await page.locator('#ply1').getAttribute('title'), 'Book')
   const counts = await page.locator('#counts b').allTextContents()
   assert.equal(

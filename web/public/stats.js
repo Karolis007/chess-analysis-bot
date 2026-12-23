@@ -105,6 +105,8 @@ function classify(
   if (
     optimal &&
     !f.recapture &&
+    // Taking a piece is usually the obvious move, so it is Best rather than Great.
+    !f.takesPiece &&
     second != null &&
     before - second >= decisive &&
     before >= 0.4 &&

@@ -5,6 +5,8 @@ import { parse } from "./public/chesslogic.js";
 import { parseInfo, positionCommand, reconcile } from "./public/engine.js";
 import { annotate } from "./public/motifs.js";
 import { assessment, evaluate, summarize } from "./public/stats.js";
+import { gameStory } from "./public/gameStory.js";
+import { usedSkills } from "./public/reviewSkills.js";
 
 const players = [
   { accuracy: 76.37, decisions: 35 },
@@ -241,4 +243,45 @@ test("book moves are counted but left out of accuracy", () => {
   const [white] = summarize(positions, results);
   assert.equal(white.counts.Book, 1);
   assert.equal(white.scores.Accuracy.length, 1);
+});
+
+test("taking a piece is Best, while an equally critical quiet move is Great", () => {
+  const move = { san: "Bxa8", lan: "f3a8", color: "w" };
+  const lines = [line("f3a8", 166), line("e2d4", -498)];
+  const after = { cp: 166 };
+  assert.equal(evaluate(move, lines, after, { takesPiece: true }).label, "Best");
+  assert.equal(evaluate(move, lines, after, {}).label, "Great");
+});
+
+const story = (pgn, scores) => {
+  const parts = gameStory(parse(pgn), scores.map((cp) => [{ cp }]), pgn);
+  return parts?.map((part) => part.name || part).join("");
+};
+
+test("the game comment names the move that decided the game", () => {
+  const moves = "1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 ";
+  assert.equal(
+    story(moves + "1-0", [20, 20, 30, 20, 30, 20, 400]),
+    "The game was close until 3...Nf6, which put White ahead for good.",
+  );
+  assert.equal(
+    story(moves + "0-1", [20, 400, 400, 400, 400, -500, -500]),
+    "White was better until 3.Bc4, which put Black ahead for good. Black came back from a losing position.",
+  );
+  assert.match(story(moves + "1-0", [20, 20, 20, 20, 20, 20, -600]), /although Black was ahead/);
+  assert.match(story(moves + "1/2-1/2", [20, 20, 20, 20, 20, 20, 20]), /ended in a draw/);
+  assert.equal(story(moves + "*", [20, 20, 20, 20, 20, 20, 20]), undefined);
+});
+
+test("skills count good moves with a trained idea and leave out missed ones", () => {
+  const positions = annotate(parse("1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0"));
+  const results = positions.map(() => [line("a2a3", 0), line("a2a4", 0)]);
+  results[6] = [
+    { pv: ["h5f7"], cp: 99999, mate: 1 },
+    line("h5e2", 0),
+  ];
+  results[7] = [{ cp: 100000, mate: 0, terminal: true }];
+  const [white, black] = usedSkills(positions, results);
+  assert.deepEqual(white, [{ ply: 7, san: "Qxf7#", name: "Finish in one" }]);
+  assert.deepEqual(black, []);
 });

@@ -33,7 +33,7 @@ export function moveFeatures(move, previous, game) {
   const recapture = recaptures(previous, move)
   const retreat = (Number(move.to[1]) - Number(move.from[1])) * (move.color === 'w' ? 1 : -1) < 0
   const rating = (move.color === 'w' ? game.white : game.black)?.rating
-  return { ...threats(move), recapture, retreat, rating }
+  return { ...threats(move), recapture, retreat, rating, takesPiece: value[move.captured] >= 3 }
 }
 export function prepare(pos, lines) {
   const { move, features } = pos

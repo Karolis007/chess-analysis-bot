@@ -20,6 +20,8 @@ const glyphs = {
   Book:
     '<path d="M22 31c10-3 20-2 26 3v40c-6-5-16-6-26-3z"/><path d="M78 31c-10-3-20-2-26 3v40c6-5 16-6 26-3z"/>',
   Best: star,
+  // Not a grade: marks the Skills row of the summary.
+  Skill: star,
   Excellent:
     '<rect x="23" y="47" width="12" height="28" rx="2"/><path d="M39 47l11-20c3-5 11-3 10 3l-2 12h14c5 0 8 4 7 9l-4 18c-1 4-4 6-8 6H39z"/>',
   Good: '<path d="M24 51l16 16 35-35" fill="none" stroke="#fff" stroke-width="15"/>',

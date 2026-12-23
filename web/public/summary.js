@@ -1,7 +1,9 @@
 import { resetTrend, drawTrend } from './trend.js'
 import { accuracyFor, performance } from './accuracy.js'
-import { $, el, symbol, playerAvatar, profileTarget } from './ui.js'
+import { $, button, el, symbol, playerAvatar, profileTarget } from './ui.js'
 import { grades, phases, summarize, average } from './stats.js'
+import { gameStory } from './gameStory.js'
+import { usedSkills } from './reviewSkills.js'
 
 const badges = new Set(['Brilliant', 'Great', 'Tricky', 'Mistake', 'Miss', 'Blunder'])
 
@@ -18,7 +20,7 @@ export function mark(button, move, { label, key }) {
 function row(name, values, cls = '') {
   const line = el('div', '', 'stat ' + cls)
   const title = el('span', name)
-  if (grades[name]) title.prepend(symbol(name))
+  if (grades[name] || name === 'Skill') title.prepend(symbol(name))
   line.append(title, ...values)
   return line
 }
@@ -49,7 +51,42 @@ function metric(name, players) {
     name === 'Accuracy' ? 'accuracy' : '',
   )
 }
-export function refresh(positions, results, game, pick) {
+function opens(cell, ply, pick, title) {
+  if (!pick) return
+  cell.classList.add('jump')
+  cell.tabIndex = 0
+  cell.role = 'button'
+  cell.title = title
+  cell.onclick = () => pick(ply)
+  cell.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      pick(ply)
+    }
+  }
+}
+// Mako's comment and the skills wait for the finished review, so they don't change as it refines.
+function overall(positions, results, game, pick, done) {
+  const story = done ? gameStory(positions, results, game.pgn) : null
+  $('story').hidden = done && !story
+  $('story').replaceChildren(
+    ...(story || ['Mako is reading the game…']).map((part) =>
+      typeof part === 'string' ? part : button(part.name, () => pick(part.ply)),
+    ),
+  )
+  const cells = (done ? usedSkills(positions, results) : [null, null]).map((used) => {
+    const cell = el('b', !used ? '…' : used.length ? '+' + used.length : '0', 'Skill')
+    if (used?.length)
+      opens(cell, used[0].ply, pick, used.map(({ san, name }) => san + ': ' + name).join('\n'))
+    return cell
+  })
+  const skill = row('Skill', cells)
+  skill.firstChild.lastChild.textContent = 'Skills'
+  skill.title = 'Good moves that used an idea Mako trains, such as a fork or a pin'
+  $('skills').replaceChildren(skill)
+}
+export function refresh(positions, results, game, pick, done) {
+  overall(positions, results, game, pick, done)
   const players = summarize(positions, results)
   scores(
     game,
@@ -64,20 +101,9 @@ export function refresh(positions, results, game, pick) {
         players.map((p, side) => {
           const cell = el('b', p.counts[name] || 0, name)
           const first = p.plies[name]?.[0]
-          if (pick && first) {
-            // Like chess.com: a count opens that player's first move of this grade.
-            cell.classList.add('jump')
-            cell.tabIndex = 0
-            cell.role = 'button'
-            cell.title = 'Go to ' + (side ? 'Black' : 'White') + "'s first " + name
-            cell.onclick = () => pick(first)
-            cell.onkeydown = (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                pick(first)
-              }
-            }
-          }
+          // Like chess.com: a count opens that player's first move of this grade.
+          if (first)
+            opens(cell, first, pick, 'Go to ' + (side ? 'Black' : 'White') + "'s first " + name)
           return cell
         }),
       ),
