@@ -55,7 +55,7 @@ async function loadDashboard(state) {
   status.textContent = 'Loading public games…'
   try {
     const user = normalize(name)
-    state.months ??= await months(user, signal, false)
+    state.months ??= await months(user, signal)
     const batch = state.months.slice(0, 3)
     for (const month of batch) {
       const records = await games(user, month, signal)

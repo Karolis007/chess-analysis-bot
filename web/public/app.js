@@ -1,5 +1,5 @@
 import { setupDashboard } from './dashboard.js'
-import { sample, saved, normalize, months, games } from './archive.js'
+import { sample, saved, remember, normalize, months, games } from './archive.js'
 import { open, pause, reviewing } from './studio.js'
 import { training } from './trainingView.js'
 import { $, el, button, icons, toTop } from './ui.js'
@@ -89,6 +89,8 @@ async function load() {
   try {
     const user = normalize($('username').value)
     loadedUser = user
+    // Saved before asking Chess.com, so a failed request can't lose the name.
+    remember(user)
     scan = trainer.connect(user)
     const archive = await months(user, signal)
     for (const month of archive) {

@@ -13,6 +13,11 @@ export function saved() {
     return ''
   }
 }
+export function remember(user) {
+  try {
+    localStorage.setItem('tempo.name', user)
+  } catch {}
+}
 export function normalize(name) {
   const user = name.trim().toLowerCase()
   if (!/^[a-z0-9_-]{1,50}$/.test(user)) throw Error('Enter a valid Chess.com username.')
@@ -27,12 +32,9 @@ async function request(path, signal) {
   if (!r.ok) throw Error('Chess.com is unavailable. Try again later.')
   return r.json()
 }
-export async function months(user, signal, remember = true) {
+export async function months(user, signal) {
   const { archives } = await request(user + '/games/archives', signal)
   if (!archives?.length) throw Error('No public games found for this account.')
-  try {
-    if (remember) localStorage.setItem('tempo.name', user)
-  } catch {}
   return archives.map((a) => a.split('/').slice(-2).join('/')).reverse()
 }
 export async function games(user, month, signal) {

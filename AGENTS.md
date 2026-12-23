@@ -1,5 +1,14 @@
 # Project guidelines
 
+## Never open Tempo on the user's screen
+The user works on this PC while you do. Tempo or any other window appearing over their work interrupts them.
+
+- Do not run the installed or built `tempo.exe`, the installer, or `npm run dev` in `tauri`. They all open a visible window. Starting one and then hiding or minimizing it still flashes up and takes focus.
+- Do not open a visible browser. The tests in `web` already run Chrome headless; keep it that way.
+- To check the desktop interface without a window, load `web/public` in headless Chrome and, before the page loads, set `window.isTauri = true` and a stub `window.__TAURI__` (its `window.getCurrentWindow()` and `core`), and mock `https://api.chess.com`. This does not test WebView2, the Rust code or the native engine.
+- If something can only be checked in the real app, skip it and tell the user what was not checked. Open the app only if they say yes at that moment.
+- Pass this rule on to any other session or agent you start on this PC.
+
 ## software-quality_2.md
 ---
 name: software-quality
