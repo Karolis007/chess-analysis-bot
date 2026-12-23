@@ -9,6 +9,13 @@ The user works on this PC while you do. Tempo or any other window appearing over
 - If something can only be checked in the real app, skip it and tell the user what was not checked. Open the app only if they say yes at that moment.
 - Pass this rule on to any other session or agent you start on this PC.
 
+## Keep the installed Tempo current
+The user opens Tempo from a desktop shortcut and expects the latest version there without asking or running an installer.
+
+- After pushing a change to `main` that affects the app (`web/public`, `web/assets.js`, web dependencies or `tauri`), run `npm run release` in `tauri` on this PC. It takes about 5 minutes and opens no window. If several changes are about to land, run it once after the last one.
+- Do not hand the user an installer to run. The work is finished when `build.txt` in the installed folder names your commit or a later one.
+- If you can't run commands on this PC, say plainly that the desktop app does not have the change yet.
+
 ## software-quality_2.md
 ---
 name: software-quality

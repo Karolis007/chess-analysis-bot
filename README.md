@@ -48,6 +48,8 @@ npm run build
 
 The installer is written to `release/bundle/nsis` in the Cargo target folder. Use `npm run dev` to try changes without installing. Edit the screens in `web/public`; `tauri/ui` is a generated copy.
 
+To update the Tempo already installed on this PC, push to `main` and run `npm run release` in `tauri` (about 5 minutes). It builds the pushed `main` in a separate checkout and swaps the result into the installed folder, so the existing shortcut opens the new version. It never opens or closes Tempo; a window that is already open changes the next time it is opened. `build.txt` in the installed folder names the commit it was built from.
+
 On Windows the first build downloads the official Stockfish 19 (81 MB) and checks its published hash. The app runs that program instead of the browser build. It's faster, and its copies share one neural network in memory.
 
 The desktop app keeps reviews, training progress and settings in `%LOCALAPPDATA%\com.tempochess.desktop`, so clearing browser data leaves them alone. It does not import anything saved in the browser version.
