@@ -7,10 +7,10 @@ import { datePicker } from './trainingDates.js'
 import { Lesson } from './trainingLesson.js'
 import { directMate } from './trainingSearch.js'
 import { examples } from './trainingExamples.js'
+import { scanCard, scanBadge } from './trainingStatus.js'
 
 const tabs = ['My plan', 'Weaknesses', 'Lessons & puzzles', 'Progress']
 const content = $('trainingContent')
-const status = $('trainingStatus')
 const count = (n) => n + ' game' + (n === 1 ? '' : 's')
 function icon(name) {
   const i = el('i')
@@ -41,17 +41,6 @@ function demo() {
   }
 }
 
-function scanLabel(queue, done, total) {
-  if (queue.error) return 'Scan paused'
-  if (queue.waiting) return 'Waiting for analysis'
-  if (queue.loading) return 'Loading archive'
-  if (!queue.requested && queue.next()) return 'Ready to scan'
-  if (queue.running && done < total) return 'Scanning games'
-  if (done < total || queue.archiveError || queue.failed.size) return 'Partial results'
-  if (queue.completed.size < queue.games.size) return 'Finding more puzzles'
-  return 'Up to date'
-}
-
 export function training(reviewing) {
   let queue,
     groups = [],
@@ -68,6 +57,8 @@ export function training(reviewing) {
     queue?.saveRange(value)
     render()
   })
+  const card = scanCard(scan)
+  const badge = scanBadge()
   const switcher = $('trainingTabs')
   switcher.append(
     ...tabs.map((t, i) =>
@@ -84,10 +75,10 @@ export function training(reviewing) {
     return planFor(groupSkills(games, selected), queue.attempts, games, selected)
   }
   function schedule() {
-    if (timer || $('training').hidden || lesson.active) return
-    timer = setTimeout(() => {
+    timer ??= setTimeout(() => {
       timer = null
-      render()
+      badge(queue)
+      if (!$('training').hidden) render()
     }, 450)
   }
   function connect(user) {
@@ -98,41 +89,15 @@ export function training(reviewing) {
     tab = 0
     return queue
   }
+  function scan() {
+    queue.begin()
+    badge(queue)
+    render()
+  }
   function scanButton(label) {
-    const start = button(
-      label,
-      () => {
-        queue.begin()
-        render()
-      },
-      'accent',
-    )
+    const start = button(label, scan, 'accent')
     start.prepend(icon('scan-line'))
     return start
-  }
-  function updateStatus() {
-    status.replaceChildren()
-    if (!queue) return
-    const games = [...queue.games.values()]
-    const selected = games.filter((g) => inRange(g, range))
-    const done = selected.filter((g) => queue.completed.has(g.id)).length
-    const failed = queue.failed.size
-    const total = selected.length
-    const state = scanLabel(queue, done, total)
-    const parts = [queue.user, done + ' of ' + count(total) + ' checked', state]
-    if (queue.skipped) parts.push(queue.skipped + ' skipped')
-    if (failed) parts.push(failed + ' failed')
-    const meter = el('span', '', 'training-meter')
-    const fill = el('span')
-    fill.style.width = (total ? (100 * done) / total : 0) + '%'
-    meter.append(fill)
-    status.append(el('small', parts.join(' · ')), meter)
-    if (!queue.error && !queue.running) {
-      if (failed) status.append(scanButton('Retry failed games'))
-      else if (!queue.requested && queue.next()) status.append(scanButton('Resume scan'))
-    }
-    if (queue.error || queue.archiveError)
-      status.append(el('small', queue.error || queue.archiveError, 'warning'))
   }
   function render() {
     if (lesson.active) return
@@ -143,7 +108,7 @@ export function training(reviewing) {
     $('trainingDates').hidden = !queue || tab === 3
     if (queue) setDate(queue.range)
     if (onboarding) {
-      status.replaceChildren()
+      card.hide()
       welcome(queue, range, scanButton, () => lesson.start(demo()))
       icons()
       return
@@ -151,8 +116,8 @@ export function training(reviewing) {
     switcher.style.setProperty('--tab', tab)
     Array.from(switcher.children).forEach((b, i) => b.setAttribute('aria-pressed', i === tab))
     groups = plan()
-    if (tab === 3 && !queue?.error) status.replaceChildren()
-    else updateStatus()
+    if (tab === 3 && !queue.error && !queue.running) card.hide()
+    else card.update(queue)
     content.replaceChildren()
     if (tab === 3 && queue) showProgress(queue)
     else if (!groups.length) empty()

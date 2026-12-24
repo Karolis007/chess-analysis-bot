@@ -52,7 +52,7 @@ To update the Tempo already installed on this PC, push to `main` and run `npm ru
 
 On Windows the first build downloads the official Stockfish 19 (81 MB) and checks its published hash. The app runs that program instead of the browser build. It's faster, and its copies share one neural network in memory.
 
-The desktop app keeps reviews, training progress and settings in `%LOCALAPPDATA%\com.tempochess.desktop`, so clearing browser data leaves them alone. It does not import anything saved in the browser version.
+The desktop app keeps your games, reviews, training progress and settings in `%LOCALAPPDATA%\com.tempochess.desktop`, so clearing browser data leaves them alone. It does not import anything saved in the browser version.
 
 ## Train with Mako
 
@@ -65,7 +65,7 @@ Load your Chess.com username and open **Training**. Choose a date range and sele
 
 Tempo currently looks for 15 specific decisions across tactics, opening play, middlegame strategy, positional play, defense, endgames and converting advantages. These are estimates based on selected Stockfish lines. Some mistakes have no confident explanation and will not appear. Large histories take time. You can start practicing while results are partial.
 
-Once started, the scan runs in the background while Tempo is open. Closing Tempo stops it. Completed games, attempts and date preferences are stored by username in this browser profile. Select **Resume scan** to check remaining games after reopening. A suspended tab can pause scanning. Clearing site data removes local progress. If the archive is incomplete, use **Games → Refresh**. Use **Retry failed games** for an interrupted engine search.
+Once started, the scan runs in the background while Tempo is open. Closing Tempo stops it. The Training button in the sidebar shows its progress on every page. Each game is saved by username as soon as it's scanned and is never scanned again, along with attempts and date preferences. Select **Continue scan** to check remaining or new games after reopening. A suspended tab can pause scanning. Clearing site data removes local progress. If the archive is incomplete, use **Games → Refresh**. Use **Retry failed games** for an interrupted engine search.
 
 ## Review a game
 
@@ -124,7 +124,7 @@ Tempo loads the full single-threaded [Stockfish 19](https://stockfishchess.org/b
 
 Coaching uses legal moves, board features and engine lines. For instance, it checks possible escapes and exchanges before calling a piece trapped. The exchange check looks ahead up to four captures on a square. Longer combinations and indirect defenses can still be missed.
 
-The Node server listens on the local loopback interface. It requests public archives by username and month and looks up public profile countries and avatars for both players. Profile pictures are loaded directly from the Chess.com image host when available. No account password or API key is required. The browser remembers the last username and sound preference in local storage. Public archives may lag behind play. Use **Refresh** to retry an incomplete import.
+The Node server listens on the local loopback interface. It requests public archives by username and month and looks up public profile countries and avatars for both players. Profile pictures are loaded directly from the Chess.com image host when available. No account password or API key is required. Downloaded games are saved in IndexedDB, so reopening Tempo shows them at once and only asks for months that can still change. The browser remembers the last username and sound preference in local storage. Public archives may lag behind play. Use **Refresh** to retry an incomplete import.
 
 ## Development
 

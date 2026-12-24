@@ -1,5 +1,5 @@
 import { setupDashboard } from './dashboard.js'
-import { sample, saved, remember, normalize, months, games } from './archive.js'
+import { sample, saved, remember, normalize, months, collectGames, savedGames } from './archive.js'
 import { open, pause, reviewing } from './studio.js'
 import { training } from './trainingView.js'
 import { $, el, button, icons, toTop } from './ui.js'
@@ -14,6 +14,7 @@ let all = [],
   outcome = 'All results',
   speed = 'All speeds',
   loading = false,
+  partial = false,
   scan,
   loadedUser = ''
 const trainer = training(reviewing)
@@ -75,11 +76,22 @@ function reset() {
   limit = 60
   render()
 }
+// Adds games the list doesn't have yet, newest first, and passes them on to Training.
+function merge(items) {
+  const id = (g) => g.url || g.end_time + g.pgn
+  const seen = new Set(all.map(id))
+  const fresh = items.filter((g) => !seen.has(id(g)))
+  if (!fresh.length) return fresh
+  all = [...all, ...fresh].sort((a, b) => b.end_time - a.end_time)
+  scan?.add(fresh)
+  return fresh
+}
 async function load() {
   controller?.abort()
   controller = new AbortController()
   const { signal } = controller
   loading = true
+  partial = false
   page(true)
   all = []
   loadedUser = ''
@@ -92,15 +104,24 @@ async function load() {
     // Saved before asking Chess.com, so a failed request can't lose the name.
     remember(user)
     scan = trainer.connect(user)
+    const saved = await savedGames(user)
+    if (signal.aborted) return
+    if (saved.games.length) {
+      merge(saved.games)
+      render()
+      $('status').textContent = all.length + ' games · Checking for new games…'
+    }
     const archive = await months(user, signal)
-    for (const month of archive) {
-      const items = await games(user, month, signal)
+    for (const month of archive.filter((m) => !saved.complete.has(m))) {
+      const items = await collectGames(user, month, signal)
       if (signal.aborted) return
-      all.push(...items)
-      scan.add(items)
+      const before = all.length
+      const fresh = merge(items)
       $('status').textContent = all.length + ' games · Loading ' + month
+      if (!fresh.length) continue
       if (
-        all.length - items.length < limit ||
+        before < limit ||
+        saved.games.length ||
         $('search').value ||
         outcome !== 'All results' ||
         speed !== 'All speeds'
@@ -112,9 +133,10 @@ async function load() {
     scan.finish()
     render()
   } catch (e) {
-    if (!signal.aborted) scan?.finish(e.message)
-    if (!signal.aborted)
-      $('status').textContent = (all.length ? 'Partial archive. ' : '') + e.message
+    if (signal.aborted) return
+    partial = true
+    scan?.finish(e.message)
+    $('status').textContent = (all.length ? all.length + ' games loaded. ' : '') + e.message
   } finally {
     if (!signal.aborted) loading = false
   }
@@ -128,7 +150,8 @@ async function refresh() {
   } catch {
     return load()
   }
-  if (loading || user !== loadedUser || !all.length) return load()
+  // An import that stopped early still misses older months, so finish it instead.
+  if (loading || partial || user !== loadedUser || !all.length) return load()
   controller?.abort()
   controller = new AbortController()
   const { signal } = controller
@@ -141,19 +164,13 @@ async function refresh() {
     const newest = Math.max(...all.map((g) => g.end_time))
     const since = new Date(newest * 1000).toISOString().slice(0, 7).replace('-', '/')
     const recent = (await months(user, signal)).filter((m) => m >= since)
-    const seen = new Set(all.map((g) => g.url))
-    const fresh = []
+    const found = []
     for (const month of recent) {
-      const items = await games(user, month, signal)
+      found.push(...(await collectGames(user, month, signal)))
       if (signal.aborted) return
-      fresh.push(...items.filter((g) => !seen.has(g.url)))
     }
-    fresh.sort((a, b) => b.end_time - a.end_time)
-    if (fresh.length) {
-      all = [...fresh, ...all]
-      scan?.add(fresh)
-      prepend(fresh)
-    }
+    const fresh = merge(found).sort((a, b) => b.end_time - a.end_time)
+    if (fresh.length) prepend(fresh)
     $('status').textContent =
       user +
       ' · ' +
@@ -222,6 +239,8 @@ $('account').onsubmit = (e) => {
   load()
 }
 $('status').textContent = 'Enter your Chess.com username above to load your games.'
+// Asks the desktop app's storage not to clear saved games and scans when the disk runs low.
+if (globalThis.isTauri) navigator.storage?.persist?.().catch(() => {})
 setupWindowControls()
 icons()
 setupSidebar()

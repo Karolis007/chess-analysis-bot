@@ -117,16 +117,82 @@
   color: var(--text);
 }
 #trainingStatus {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 14px 16px;
+  padding: 16px 20px;
+  background: var(--panel);
+  border-radius: 20px;
+  --scan: var(--mint);
 }
-#trainingStatus:empty {
-  display: none;
+#trainingStatus:is([data-state='waiting'], [data-state='stopped']) {
+  --scan: var(--amber);
 }
 #trainingStatus .warning {
   color: var(--amber);
+}
+#trainingStatus strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+#trainingStatus .training-meter {
+  grid-column: 1 / -1;
+}
+.scan-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+/* A knight inside a ring. The ring sweeps round while Tempo is working and closes when it's done. */
+.scan-loader {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+.scan-loader img {
+  width: 28px;
+  height: 28px;
+}
+.scan-loader:before,
+.scan-loader:after,
+.scan-badge {
+  border-radius: 50%;
+}
+.scan-loader:before,
+.scan-loader:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--hover);
+}
+.scan-loader:after {
+  border-color: var(--scan);
+  transition: border-color 0.3s;
+}
+[data-state='active'] .scan-loader:after,
+[data-state='ready'] .scan-loader:after {
+  border-color: transparent;
+}
+[data-state='active'] .scan-loader:after {
+  border-top-color: var(--scan);
+  border-right-color: var(--scan);
+  animation: scan-turn 1s linear infinite;
+}
+[data-state='active'] .scan-loader img {
+  animation: scan-hop 1.6s ease-in-out infinite;
+}
+@keyframes scan-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes scan-hop {
+  50% {
+    transform: translateY(-2px) rotate(-6deg);
+  }
 }
 .training-meter {
   flex: 1;
@@ -139,8 +205,44 @@
 .training-meter span {
   display: block;
   height: 100%;
-  background: var(--mint);
+  background: var(--scan, var(--mint));
+  border-radius: inherit;
   transition: width 0.3s;
+}
+
+/* Sidebar badge: hangs off the icon's corner, so nothing moves when it appears or the bar collapses. */
+.nav-icon {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+.scan-badge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  width: 13px;
+  height: 13px;
+  border: 2.5px solid var(--line);
+  border-top-color: var(--mint);
+  border-right-color: var(--mint);
+  background: var(--panel);
+  box-shadow: 0 0 0 2px var(--panel);
+  animation: scan-turn 1s linear infinite;
+}
+.scan-badge[data-state='waiting'] {
+  border-color: var(--amber);
+  animation: none;
+}
+.scan-amount {
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mint);
+}
+@media (max-width: 880px) {
+  .scan-amount {
+    display: none;
+  }
 }
 #trainingContent {
   display: grid;
@@ -360,6 +462,12 @@
   }
 }
 @media (max-width: 620px) {
+  #trainingStatus {
+    padding: 14px;
+  }
+  #trainingStatus .accent {
+    grid-column: 1 / -1;
+  }
   .training-comparison {
     grid-template-columns: 1fr 1fr;
   }

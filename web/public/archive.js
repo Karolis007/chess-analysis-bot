@@ -1,3 +1,5 @@
+import { saveMonth, savedMonths, settled } from './archiveStore.js'
+
 export const sample = {
   white: { username: 'Paul Morphy', result: 'win' },
   black: { username: 'Duke & Count', result: 'checkmated' },
@@ -37,9 +39,25 @@ export async function months(user, signal) {
   if (!archives?.length) throw Error('No public games found for this account.')
   return archives.map((a) => a.split('/').slice(-2).join('/')).reverse()
 }
+const describeAll = (games, user) =>
+  games.sort((a, b) => b.end_time - a.end_time).map((g) => describe(g, user))
 export async function games(user, month, signal) {
   const { games } = await request(user + '/games/' + month, signal)
-  return games.sort((a, b) => b.end_time - a.end_time).map((g) => describe(g, user))
+  return describeAll(games, user)
+}
+/** Like games(), but also saves the month so the next launch can start from it. */
+export async function collectGames(user, month, signal) {
+  const { games } = await request(user + '/games/' + month, signal)
+  saveMonth(user, month, games)
+  return describeAll([...games], user)
+}
+/** Games saved earlier, and the months that can't have changed since. */
+export async function savedGames(user) {
+  const saved = await savedMonths(user)
+  return {
+    games: describeAll(saved.flatMap((m) => m.games), user),
+    complete: new Set(saved.filter(settled).map((m) => m.month)),
+  }
 }
 function describe(g, user) {
   const black = g.black.username.toLowerCase() === user

@@ -260,7 +260,7 @@ async function checkArchive(page) {
       })
     const path = route.request().url().slice(-7)
     seen.push(path)
-    const json = path === 'rchives' ? { archives: ['2023/10', '2023/11'] } : { games: [game] }
+    const json = path === 'rchives' ? { archives: ['2023/10', '2023/11'] } : { games: [{ ...game, url: 'https://www.chess.com/game/live/' + path }] }
     return route.fulfill({ json })
   })
   await page.fill('#username', 'bob')
