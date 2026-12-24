@@ -43,12 +43,13 @@ export function weightsFor(results) {
   )
 }
 // Approximate population trends from Larry Kaufman's blitz and rapid study:
-// expected accuracy rises by one point per `slope` rating points.
+// expected accuracy rises by one point per `slope` rating points. The blitz base is set
+// from chess.com's Game Ratings for eight players, against Tempo's accuracy for them.
 function trend(game) {
   if (game.time_class !== 'blitz') return { base: 64, slope: 100 }
   const [seconds, increment] = (game.time_control || '').split('+').map(Number)
   const clock = increment >= 2 ? 1 : seconds && seconds <= 180 ? -1 : 0
-  return { base: 68 + clock, slope: 128 }
+  return { base: 64 + clock, slope: 128 }
 }
 export function performance(game, players) {
   const people = [game.white, game.black]

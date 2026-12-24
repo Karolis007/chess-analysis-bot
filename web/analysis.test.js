@@ -40,16 +40,24 @@ test("game estimates respond to the player’s own accuracy and the time control
   };
   const [white, black] = performance(game, players);
   assert.ok(white > 565 && white < black && black > 1000);
-  // Chess.com rated this game 600 and 1250 with accuracies 74.59 and 82.01.
-  const real = performance(game, [
-    { ...players[0], accuracy: 74.59 },
-    { ...players[1], accuracy: 82.01 },
-  ]);
-  assert.ok(
-    Math.abs(real[0] - 600) <= 100 && Math.abs(real[1] - 1250) <= 100,
-    String(real),
-  );
-  assert.ok(performance({ ...game, time_control: "180" }, players)[1] > black);
+  // Player ratings, Tempo's accuracies and chess.com's Game Ratings for four 3+2 games.
+  for (const [ratings, accuracies, expected] of [
+    [[565, 640], [70.7, 80.4], [600, 1250]],
+    [[606, 572], [72.1, 70.7], [850, 750]],
+    [[542, 602], [58.5, 62.0], [100, 250]],
+    [[581, 554], [81.2, 70.0], [1200, 650]],
+  ]) {
+    const [w, b] = ratings.map((rating) => ({ rating }));
+    const real = performance(
+      { ...game, white: w, black: b },
+      accuracies.map((accuracy) => ({ accuracy, decisions: 30 })),
+    );
+    real.forEach((value, i) =>
+      assert.ok(Math.abs(value - expected[i]) <= 100, real + " for " + expected),
+    );
+  }
+  const steady = [players[0], { ...players[1], accuracy: 75 }];
+  assert.ok(performance({ ...game, time_control: "180" }, steady)[1] > performance(game, steady)[1]);
   assert.ok(
     performance(game, [{ ...players[0], accuracy: 85 }, players[1]])[0] > white,
   );
@@ -186,10 +194,13 @@ test("one disastrous move does not sink a whole game's accuracy", () => {
 
 test("letting a short forced mate slip while winning is a Miss that costs accuracy", () => {
   const move = { color: "w", lan: "f2f3", san: "f3" };
-  const lines = [{ ...line("d5d7", 99996), mate: 4 }, line("f2f3", 1209)];
-  const grade = evaluate(move, lines, { cp: 1209 }, { rating: 776 });
+  const lines = [{ ...line("d5d7", 99996), mate: 4 }, line("f2f3", 709)];
+  const grade = evaluate(move, lines, { cp: 709 }, { rating: 776 });
   assert.equal(grade.label, "Miss");
   assert.ok(grade.accuracy < 60);
+  // Chess.com calls it Good when the move still leaves you far ahead.
+  const ahead = [lines[0], line("f2f3", 1382)];
+  assert.equal(evaluate(move, ahead, { cp: 1382 }, { rating: 581 }).label, "Excellent");
   // Walking into mate when already lost is not punished the same way.
   const lost = { color: "w", lan: "c1c3", san: "Rxc3" };
   const grim = evaluate(

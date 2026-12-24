@@ -40,13 +40,14 @@ export function evaluate(move, lines, after, features = {}) {
   let scoreLoss = optimal
     ? 0
     : Math.max(0, neutral(best) - neutral(playedLine));
-  // Letting a short forced mate slip while winning is a Miss, even though the
-  // position stays won and barely any win chance is lost.
+  // Letting a short forced mate slip while winning is a Miss, even though barely
+  // any win chance is lost. Still being ten pawns ahead makes it harmless.
   const missedMate =
     !optimal &&
     !mate &&
     best.mate * sign > 0 &&
     Math.abs(best.mate) <= 5 &&
+    sign * after.cp < 1000 &&
     !(after.mate * sign > 0);
   // Win chance flattens out once a game is decided, so also grade on how much
   // evaluation was thrown away there (capped at ±10 so mating lines don't count).
